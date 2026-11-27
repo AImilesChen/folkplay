@@ -1,0 +1,25 @@
+{
+  "id": "ruyi-persimmon",
+  "tier": "front",
+  "source": "Local TripoSR with existing MIT weights",
+  "input": "assets/model-inputs/v3/ruyi-persimmon.png",
+  "triangles": 2000,
+  "vertices": 1509,
+  "glbBytes": 88080,
+  "textureSize": 256,
+  "estimatedTextureMipBytes": 349525,
+  "bounds": [
+    [
+      -0.19024628536551152,
+      0.0,
+      -0.18794871653245004
+    ],
+    [
+      0.19024628536551152,
+      0.35,
+      0.18794871653245004
+    ]
+  ],
+  "elapsedSeconds": 2.77,
+  "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+}

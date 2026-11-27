@@ -1,0 +1,25 @@
+{
+  "id": "jinxiu-dragon",
+  "tier": "featured",
+  "source": "Local TripoSR with existing MIT weights",
+  "input": "assets/model-inputs/v3/jinxiu-dragon.png",
+  "triangles": 6000,
+  "vertices": 5614,
+  "glbBytes": 313048,
+  "textureSize": 512,
+  "estimatedTextureMipBytes": 1398101,
+  "bounds": [
+    [
+      -0.23031931349243012,
+      0.0,
+      -0.09922770670484188
+    ],
+    [
+      0.23031931349243012,
+      0.35,
+      0.09922770670484188
+    ]
+  ],
+  "elapsedSeconds": 4.06,
+  "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+}

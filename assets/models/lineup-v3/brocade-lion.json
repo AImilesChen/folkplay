@@ -1,0 +1,25 @@
+{
+  "id": "brocade-lion",
+  "tier": "far",
+  "source": "Local TripoSR with existing MIT weights",
+  "input": "assets/model-inputs/v3/brocade-lion.png",
+  "triangles": 6000,
+  "vertices": 5466,
+  "glbBytes": 311072,
+  "textureSize": 512,
+  "estimatedTextureMipBytes": 1398101,
+  "bounds": [
+    [
+      -0.18273388209096889,
+      0.0,
+      -0.1246925604550904
+    ],
+    [
+      0.18273388209096889,
+      0.35,
+      0.1246925604550904
+    ]
+  ],
+  "elapsedSeconds": 4.31,
+  "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+}

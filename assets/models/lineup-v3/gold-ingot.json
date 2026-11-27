@@ -1,0 +1,25 @@
+{
+  "id": "gold-ingot",
+  "tier": "front",
+  "source": "Local TripoSR with existing MIT weights",
+  "input": "assets/model-inputs/v3/gold-ingot.png",
+  "triangles": 2000,
+  "vertices": 1218,
+  "glbBytes": 72568,
+  "textureSize": 256,
+  "estimatedTextureMipBytes": 349525,
+  "bounds": [
+    [
+      -0.2530927134114384,
+      0.0,
+      -0.20498746203839666
+    ],
+    [
+      0.2530927134114384,
+      0.35000000000000003,
+      0.20498746203839666
+    ]
+  ],
+  "elapsedSeconds": 8.08,
+  "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+}

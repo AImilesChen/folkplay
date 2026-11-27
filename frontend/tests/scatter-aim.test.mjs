@@ -1,0 +1,23 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import * as T from 'three';
+import {showerLaunches,shotSeed} from '../.compiled/game/shower-pattern.js';
+import {dragAim,launchVelocity} from '../.compiled/game/launch.js';
+import {sectionIsCaught} from '../.compiled/game/catch-section.js';
+import {TossSimulation,initPhysics,decodeMeshes,ringIsAround} from '../.compiled/game/physics.js';
+import {SpecialSimulation} from '../.compiled/game/special-simulation.js';
+import {newProgress,applyCommand,validProgress} from '../.compiled/model.js';
+await initPhysics();
+const m=JSON.parse(await readFile('public/assets/game/lineup-v11/manifest.json','utf8')),bin=await readFile('public/assets/game/lineup-v11/collision.bin'),meshes=decodeMeshes(bin.buffer.slice(bin.byteOffset,bin.byteOffset+bin.byteLength),m.targets);
+const modern=seed=>({x:0,power:.35,experience:2,catchRule:2,showerPattern:3,scatterSeed:seed});
+const finish=sim=>{let r;while(!r)r=sim.step();return r;};
+test('natural shower has ten irregular positions strengths and spins; seeds reproduce exactly',()=>{const a=showerLaunches(modern(42)),b=showerLaunches(modern(42)),c=showerLaunches(modern(43));assert.deepEqual(a,b);assert.notDeepEqual(a,c);for(const key of ['x','y','z'])assert(new Set(a.map(r=>r.position[key].toFixed(4))).size>7);assert(new Set(a.map(r=>r.velocity.z.toFixed(4))).size>7);assert(new Set(a.map(r=>r.spin.y.toFixed(4))).size>7);});
+test('new shower seed persists with the throw, replay and accounting remain deterministic',()=>{let s=newProgress(100000),n=0;const apply=c=>s=applyCommand(s,c,'op'+(++n),100000);apply({type:'age',value:'accepted'});apply({type:'start',mode:'shower'});apply({type:'throw',shot:'seed-test'});assert.equal(s.round.pendingThrow.showerPattern,3);assert.equal(s.round.pendingThrow.scatterSeed,shotSeed('seed-test'));assert(validProgress(JSON.parse(JSON.stringify(s))));const a=new SpecialSimulation(m.targets,meshes,s.round.pendingThrow,true),b=new SpecialSimulation(m.targets,meshes,s.round.pendingThrow,true);for(let i=0;i<120;i++)a.step();b.replay(120);assert.deepEqual(a.body.translation(),b.body.translation());const r=finish(a);assert.deepEqual(r,finish(b));assert.equal(r.outcomes.length,10);assert.equal(r.landings.length,10);a.dispose();b.dispose();});
+test('power and direction use the same clamped drag mapping and a longer drag reaches further',()=>{assert.deepEqual(dragAim(500,800,1000,800),{x:.5,power:1});assert.deepEqual(dragAim(-2000,-10,1000,800),{x:-1,power:0});const a=launchVelocity({x:0,power:.2}),b=launchVelocity({x:0,power:.8});assert(b.z<a.z);assert(launchVelocity({x:.3,power:.5}).x>0);});
+const q={x:0,y:0,z:0,w:1},zero={x:0,y:0,z:0};
+const geom=new T.CylinderGeometry(.06,.06,.4,24).translate(0,.2,0),mesh={positions:geom.attributes.position.array,indices:new Uint32Array(geom.index.array)},target={id:'test',productId:'gold-ingot',kind:'product',x:0,z:0,top:.1,height:.4,radius:.06,points:1,stoolSize:.28};
+test('stable body encirclement above base is accepted but projected overlaps and moving rings are not',()=>{const p={x:0,y:.3,z:0};assert(!ringIsAround(p,q,zero,zero,target));assert(sectionIsCaught(p,q,zero,zero,target,mesh));assert(!sectionIsCaught({...p,x:.18},q,zero,zero,target,mesh));assert(!sectionIsCaught({...p,y:.7},q,zero,zero,target,mesh));assert(!sectionIsCaught(p,q,{...zero,x:.4},zero,target,mesh));assert(!sectionIsCaught(p,{x:Math.SQRT1_2,y:0,z:0,w:Math.SQRT1_2},zero,zero,target,mesh));});
+test('real hanging ring on a shoulder now scores; old saved throws keep old rules',()=>{const g=new T.LatheGeometry([new T.Vector2(.06,0),new T.Vector2(.22,.10),new T.Vector2(.22,.16),new T.Vector2(.05,.22),new T.Vector2(.05,.35),new T.Vector2(.08,.4)],32),data={positions:g.attributes.position.array,indices:new Uint32Array(g.index.array)};for(const rule of [undefined,2]){const sim=new TossSimulation([{...target}],new Map([['test',data]]),{x:0,power:0,experience:2,...(rule?{catchRule:rule}:{})},{position:{x:0,y:.7,z:0},velocity:zero});const r=finish(sim);if(rule===2){assert.equal(r.product,'gold-ingot');assert(r.position.y>target.top+.047);}else assert.equal(r.product,null);sim.dispose();}g.dispose();});
+
+for(const [id,x,power,seed] of [['brocade-lion',-.3820315044385467,.76682,7],['peony-phoenix--copy-2',.3892993705373919,.731,1]])test('natural scatter can physically reach far corner '+id,()=>{const sim=new SpecialSimulation(m.targets,meshes,{...modern(seed),x,power},true);try{assert(finish(sim).outcomes.some(o=>o.catches.some(c=>c.instance===id)));}finally{sim.dispose();}});

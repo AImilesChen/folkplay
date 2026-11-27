@@ -1,0 +1,25 @@
+{
+  "id": "flower-bun",
+  "tier": "front",
+  "source": "Local TripoSR with existing MIT weights",
+  "input": "assets/model-inputs/v3/flower-bun.png",
+  "triangles": 2000,
+  "vertices": 1519,
+  "glbBytes": 87488,
+  "textureSize": 256,
+  "estimatedTextureMipBytes": 349525,
+  "bounds": [
+    [
+      -0.19249411701761643,
+      0.0,
+      -0.19632548830666263
+    ],
+    [
+      0.19249411701761643,
+      0.35,
+      0.19632548830666263
+    ]
+  ],
+  "elapsedSeconds": 2.59,
+  "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+}

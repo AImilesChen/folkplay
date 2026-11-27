@@ -1,0 +1,27 @@
+[
+  {
+    "id": "vendor",
+    "tier": "vendor",
+    "source": "Local TripoSR with existing MIT weights",
+    "input": "assets/model-inputs/night-market-v2/vendor.png",
+    "triangles": 8000,
+    "vertices": 6040,
+    "glbBytes": 431944,
+    "textureSize": 1024,
+    "estimatedTextureMipBytes": 5592405,
+    "bounds": [
+      [
+        -0.4130012203935609,
+        0.0,
+        -0.2473738212760255
+      ],
+      [
+        0.43904496850415387,
+        1.5,
+        0.23712087874979182
+      ]
+    ],
+    "elapsedSeconds": 11.03,
+    "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+  }
+]

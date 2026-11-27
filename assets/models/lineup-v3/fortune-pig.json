@@ -1,0 +1,25 @@
+{
+  "id": "fortune-pig",
+  "tier": "middle",
+  "source": "Local TripoSR with existing MIT weights",
+  "input": "assets/model-inputs/v3/fortune-pig.png",
+  "triangles": 4000,
+  "vertices": 3411,
+  "glbBytes": 206232,
+  "textureSize": 512,
+  "estimatedTextureMipBytes": 1398101,
+  "bounds": [
+    [
+      -0.15828881237509673,
+      0.0,
+      -0.13402969509019994
+    ],
+    [
+      0.15828881237509673,
+      0.35,
+      0.13402969509019994
+    ]
+  ],
+  "elapsedSeconds": 3.97,
+  "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+}

@@ -1,0 +1,25 @@
+{
+  "id": "lotus-pod",
+  "tier": "front",
+  "source": "Local TripoSR with existing MIT weights",
+  "input": "assets/model-inputs/v3/lotus-pod.png",
+  "triangles": 2000,
+  "vertices": 1547,
+  "glbBytes": 88420,
+  "textureSize": 256,
+  "estimatedTextureMipBytes": 349525,
+  "bounds": [
+    [
+      -0.17400224066869927,
+      0.0,
+      -0.17520737532702768
+    ],
+    [
+      0.17400224066869927,
+      0.35,
+      0.17520737532702768
+    ]
+  ],
+  "elapsedSeconds": 2.86,
+  "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+}

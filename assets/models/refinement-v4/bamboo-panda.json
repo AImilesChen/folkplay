@@ -1,0 +1,55 @@
+{
+  "id": "bamboo-panda",
+  "source": "Local TripoSR single-subject reconstruction, cleaned/smoothed mesh and UV gutter repair",
+  "input": "assets/model-inputs/refinement-v4/bamboo-panda.png",
+  "backInput": "assets/model-inputs/refinement-v4/bamboo-panda-back.png",
+  "triangles": 8000,
+  "vertices": 5773,
+  "textureSize": 1024,
+  "bytes": 419904,
+  "sha256": "23c22d801e8c196e2aeb645bec851f1e29c6b9afa146d69d55bb2daeff8fd6f6",
+  "bounds": [
+    [
+      -0.1412479771596358,
+      0.0,
+      -0.12100637832168505
+    ],
+    [
+      0.1412479771596358,
+      0.35,
+      0.12100637832168505
+    ]
+  ],
+  "depthWidthRatio": 0.8566945931192057,
+  "geometry": {
+    "removedSmallComponents": 0,
+    "sourceComponents": 1,
+    "depthFactor": 1,
+    "outwardWindingRepaired": true,
+    "signedVolume": 0.1728756160034256
+  },
+  "projection": [
+    {
+      "sign": 1,
+      "axis": 0,
+      "coveredTexels": 187352,
+      "validTexels": 560888,
+      "meanConfidence": 0.26497435569763184
+    },
+    {
+      "sign": -1,
+      "axis": 0,
+      "coveredTexels": 168460,
+      "validTexels": 560888,
+      "meanConfidence": 0.23735375702381134
+    },
+    {
+      "sign": 1,
+      "axis": 1,
+      "coveredTexels": 39866,
+      "validTexels": 560888,
+      "meanConfidence": 0.052288975566625595
+    }
+  ],
+  "seconds": 11.81
+}

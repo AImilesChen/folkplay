@@ -1,0 +1,25 @@
+{
+  "id": "lucky-pouch",
+  "tier": "front",
+  "source": "Local TripoSR with existing MIT weights",
+  "input": "assets/model-inputs/v3/lucky-pouch.png",
+  "triangles": 2000,
+  "vertices": 1571,
+  "glbBytes": 96232,
+  "textureSize": 256,
+  "estimatedTextureMipBytes": 349525,
+  "bounds": [
+    [
+      -0.17853845530527082,
+      0.0,
+      -0.15377342896257024
+    ],
+    [
+      0.17853845530527082,
+      0.35,
+      0.15377342896257024
+    ]
+  ],
+  "elapsedSeconds": 2.83,
+  "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+}

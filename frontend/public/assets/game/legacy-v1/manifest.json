@@ -1,0 +1,111 @@
+{
+  "version": "rapier-0.21-v1",
+  "bytes": 607464,
+  "targets": [
+    {
+      "id": "gold-ingot",
+      "name": "Gold Ingot",
+      "file": "gold-ingot.glb",
+      "x": -0.63,
+      "z": 0.85,
+      "top": 0.18,
+      "points": 1,
+      "scale": 0.9634408528053054,
+      "center": [
+        0,
+        0,
+        0
+      ],
+      "radius": 0.1045333290264171,
+      "height": 0.07884800040197885,
+      "verticesOffset": 0,
+      "verticesCount": 1965,
+      "indicesOffset": 7860,
+      "indicesCount": 3312
+    },
+    {
+      "id": "market-lantern",
+      "name": "Market Lantern",
+      "file": null,
+      "x": 0.63,
+      "z": 0.85,
+      "top": 0.18,
+      "points": 1,
+      "scale": 1,
+      "center": [
+        0,
+        0,
+        0
+      ],
+      "radius": 0.04700000132997224,
+      "height": 0.26350000500679016,
+      "verticesOffset": 21108,
+      "verticesCount": 1791,
+      "indicesOffset": 28272,
+      "indicesCount": 1944
+    },
+    {
+      "id": "bamboo-panda",
+      "name": "Bamboo Panda",
+      "file": "lucky-panda.glb",
+      "x": -0.55,
+      "z": -0.05,
+      "top": 0.24,
+      "points": 2,
+      "scale": 0.8322762343879287,
+      "center": [
+        0,
+        0,
+        0
+      ],
+      "radius": 0.11129589144680102,
+      "height": 0.28297392266834753,
+      "verticesOffset": 36048,
+      "verticesCount": 22893,
+      "indicesOffset": 127620,
+      "indicesCount": 30000
+    },
+    {
+      "id": "festival-rattle",
+      "name": "Festival Rattle",
+      "file": null,
+      "x": 0.55,
+      "z": -0.05,
+      "top": 0.24,
+      "points": 2,
+      "scale": 1,
+      "center": [
+        0,
+        0,
+        0
+      ],
+      "radius": 0.014000000432133675,
+      "height": 0.2849999964237213,
+      "verticesOffset": 247620,
+      "verticesCount": 672,
+      "indicesOffset": 250308,
+      "indicesCount": 432
+    },
+    {
+      "id": "brocade-lion",
+      "name": "Brocade Lion",
+      "file": "festival-lion.glb",
+      "x": 0,
+      "z": -0.9,
+      "top": 0.3,
+      "points": 3,
+      "scale": 0.7061958226160662,
+      "center": [
+        0,
+        0,
+        0
+      ],
+      "radius": 0.1049633145608243,
+      "height": 0.2542305062439961,
+      "verticesOffset": 252036,
+      "verticesCount": 40857,
+      "indicesOffset": 415464,
+      "indicesCount": 48000
+    }
+  ]
+}

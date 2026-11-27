@@ -1,0 +1,55 @@
+{
+  "id": "brocade-lion",
+  "source": "Local TripoSR single-subject reconstruction, cleaned/smoothed mesh and UV gutter repair",
+  "input": "assets/model-inputs/refinement-v4/brocade-lion.png",
+  "backInput": "assets/model-inputs/refinement-v4/brocade-lion-back.png",
+  "triangles": 14000,
+  "vertices": 10801,
+  "textureSize": 1024,
+  "bytes": 709300,
+  "sha256": "1cb3d920bf159e5f0102a2705e23dcdf949b597880f61f06281a3f03cd94839e",
+  "bounds": [
+    [
+      -0.1791285974318524,
+      0.0,
+      -0.14005763631486126
+    ],
+    [
+      0.1791285974318524,
+      0.35,
+      0.14005763631486126
+    ]
+  ],
+  "depthWidthRatio": 0.7818831740037753,
+  "geometry": {
+    "removedSmallComponents": 29,
+    "sourceComponents": 30,
+    "depthFactor": 1,
+    "outwardWindingRepaired": true,
+    "signedVolume": 0.16264972995409094
+  },
+  "projection": [
+    {
+      "sign": 1,
+      "axis": 0,
+      "coveredTexels": 150617,
+      "validTexels": 501098,
+      "meanConfidence": 0.23371727764606476
+    },
+    {
+      "sign": -1,
+      "axis": 0,
+      "coveredTexels": 143166,
+      "validTexels": 501098,
+      "meanConfidence": 0.22102908790111542
+    },
+    {
+      "sign": 1,
+      "axis": 1,
+      "coveredTexels": 41053,
+      "validTexels": 501098,
+      "meanConfidence": 0.06479543447494507
+    }
+  ],
+  "seconds": 7.33
+}

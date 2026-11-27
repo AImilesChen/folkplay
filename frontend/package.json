@@ -1,0 +1,31 @@
+{
+  "name": "folkplay-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "prebuild": "node scripts/sync-inputs.mjs && node scripts/prepare-lineup-assets.mjs",
+    "check": "tsc --noEmit",
+    "build": "tsc && node scripts/build.mjs",
+    "test": "tsc && node --test tests/*.test.mjs",
+    "dev": "npm run build && node scripts/serve.mjs",
+    "preview": "node scripts/serve.mjs",
+    "verify:http": "node scripts/check-http.mjs",
+    "build:candidate": "npm run prebuild && tsc && node scripts/build.mjs --candidate",
+    "build:production": "npm run prebuild && tsc && node scripts/build.mjs --production",
+    "preview:candidate": "node scripts/serve.mjs --candidate"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0",
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3",
+    "wrangler": "^4.169.0"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "0.21.0",
+    "three": "0.187.0"
+  }
+}

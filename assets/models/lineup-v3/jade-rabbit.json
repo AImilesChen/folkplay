@@ -1,0 +1,25 @@
+{
+  "id": "jade-rabbit",
+  "tier": "middle",
+  "source": "Local TripoSR with existing MIT weights",
+  "input": "assets/model-inputs/v3/jade-rabbit.png",
+  "triangles": 4000,
+  "vertices": 3335,
+  "glbBytes": 199724,
+  "textureSize": 512,
+  "estimatedTextureMipBytes": 1398101,
+  "bounds": [
+    [
+      -0.14609319889834488,
+      0.0,
+      -0.11621360202688774
+    ],
+    [
+      0.14609319889834488,
+      0.35,
+      0.11621360202688774
+    ]
+  ],
+  "elapsedSeconds": 3.66,
+  "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+}

@@ -1,0 +1,25 @@
+{
+  "id": "enamel-luduan",
+  "tier": "back",
+  "source": "Local TripoSR with existing MIT weights",
+  "input": "assets/model-inputs/v3/enamel-luduan.png",
+  "triangles": 6000,
+  "vertices": 4889,
+  "glbBytes": 290236,
+  "textureSize": 512,
+  "estimatedTextureMipBytes": 1398101,
+  "bounds": [
+    [
+      -0.2081587629532299,
+      0.0,
+      -0.13593876163467056
+    ],
+    [
+      0.2081587629532299,
+      0.35,
+      0.13593876163467056
+    ]
+  ],
+  "elapsedSeconds": 4.0,
+  "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+}

@@ -1,0 +1,13 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {ringShape,outsideFlight,retainedInPlay,vendorOffset} from '../.compiled/game/play-space.js';
+import {SpecialSimulation} from '../.compiled/game/special-simulation.js';
+import {initPhysics,decodeMeshes} from '../.compiled/game/physics.js';
+import {RingTrail} from '../.compiled/game/ring-trail.js';
+await initPhysics();
+const m=JSON.parse(await readFile('public/assets/game/lineup-v11/manifest.json','utf8')),b=await readFile('public/assets/game/lineup-v11/collision.bin'),meshes=decodeMeshes(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),m.targets);
+test('maximum ring diameter triples but tube grows less than fifteen percent',()=>{assert(Math.abs(ringShape(3).radius/ringShape().radius-3)<1e-12);assert(ringShape(3).tube/ringShape().tube<1.15);assert.equal(ringShape(3,false).tube,.042);});
+test('old off-stall poses are omitted while valid old rings remain',()=>{const t=new RingTrail(),q={x:0,y:0,z:0,w:1},inside={x:0,y:.02,z:0};t.sync('a',[{position:inside,rotation:q},{position:{...inside,x:3},rotation:q}]);assert.equal(t.mesh.count,1);assert(retainedInPlay(inside));assert(outsideFlight({...inside,x:2.5}));t.dispose();});
+for(const [id,x,power] of [['brocade-lion',-.3820315044385467,.76682],['peony-phoenix--copy-2',.3892993705373919,.731]])test('modern shower still reaches far corner '+id,()=>{const input={x,power,experience:2,showerPattern:2,vendorMotion:{from:0,to:.39}},sim=new SpecialSimulation(m.targets,meshes,input,true);let result;while(!result)result=sim.step();assert(result.outcomes.some(o=>o.catches.some(c=>c.instance===id)));sim.dispose();});
+test('moving head collider and confirmation replay use the saved physical clock',()=>{const input={x:0,power:.55,experience:2,vendorMotion:{from:-.2,to:.39}},a=new SpecialSimulation(m.targets,meshes,input,true),c=new SpecialSimulation(m.targets,meshes,input,true);let events=0;for(let i=0;i<120;i++){a.step();events+=a.drainConfirmations().length;}c.replay(120);assert.deepEqual(a.body.translation(),c.body.translation());const head=a.rings[0].targets.find(t=>t.kind==='vendor'),base=m.targets.find(t=>t.kind==='vendor');assert(Math.abs(head.x-base.x-vendorOffset(input,120))<1e-6);let ar,cr;while(!ar)ar=a.step();while(!cr)cr=c.step();assert.deepEqual(ar,cr);events+=a.drainConfirmations().length;assert.equal(events,10);assert.equal(a.drainConfirmations().length,0);a.dispose();c.dispose();});

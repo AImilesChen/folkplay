@@ -1,0 +1,15 @@
+{
+  "version": "rapier-0.21-v4",
+  "baseVersion": "rapier-0.21-v3",
+  "scope": "Two product art refinements only; tiers, scores and stall positions unchanged",
+  "overrides": {
+    "bamboo-panda": {
+      "source": "assets/models/refinement-v4/bamboo-panda.glb",
+      "image": "/assets/game/products-v4/bamboo-panda.webp"
+    },
+    "brocade-lion": {
+      "source": "assets/models/refinement-v4/brocade-lion.glb",
+      "image": "/assets/game/products-v4/brocade-lion.webp"
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "id": "market-lantern",
+  "tier": "front",
+  "source": "Local TripoSR with existing MIT weights",
+  "input": "assets/model-inputs/v3/market-lantern.png",
+  "triangles": 2000,
+  "vertices": 1529,
+  "glbBytes": 92576,
+  "textureSize": 256,
+  "estimatedTextureMipBytes": 349525,
+  "bounds": [
+    [
+      -0.1592266018026166,
+      0.0,
+      -0.15787545857915186
+    ],
+    [
+      0.1592266018026166,
+      0.35,
+      0.15787545857915186
+    ]
+  ],
+  "elapsedSeconds": 2.81,
+  "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+}

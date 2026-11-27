@@ -1,0 +1,16 @@
+FolkPlay / TAOQUAN local prototype
+
+Three.js: MIT; see three-MIT.txt.
+Rapier: Apache-2.0; see rapier-Apache-2.0.txt.
+
+Product and vendor concept images are original generated project assets.
+Textured 3D candidates were reconstructed locally using TripoSR (MIT).
+Dialogue is original project writing, with locally synthesized Qwen3-TTS
+VoiceDesign audio. No reference-person recording was supplied or cloned.
+The model is a development tool and is not shipped to players.
+https://github.com/VAST-AI-Research/TripoSR
+https://github.com/QwenLM/Qwen3-TTS
+
+The FolkPlay brand images were supplied and selected by the project owner.
+This notice records production sources; it does not certify an independent
+rights review, final art acceptance, or native dialect listening approval.

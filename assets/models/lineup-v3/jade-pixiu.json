@@ -1,0 +1,25 @@
+{
+  "id": "jade-pixiu",
+  "tier": "back",
+  "source": "Local TripoSR with existing MIT weights",
+  "input": "assets/model-inputs/v3/jade-pixiu.png",
+  "triangles": 6000,
+  "vertices": 5626,
+  "glbBytes": 310052,
+  "textureSize": 512,
+  "estimatedTextureMipBytes": 1398101,
+  "bounds": [
+    [
+      -0.21032031949500907,
+      0.0,
+      -0.1459592128139396
+    ],
+    [
+      0.21032031949500907,
+      0.35,
+      0.1459592128139396
+    ]
+  ],
+  "elapsedSeconds": 4.08,
+  "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+}

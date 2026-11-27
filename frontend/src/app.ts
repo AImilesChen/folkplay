@@ -1,0 +1,495 @@
+import {dragAim} from './game/launch.js';
+import {gameLayout,blocksGameInput} from './game/device-layout.js';
+import type {GameLayout} from './game/device-layout.js';
+import {renderPage,button,escapeHTML,href,SPECIAL_MODES,MobileOrientationPrompt,ScoreResult,ScoreHistory} from './components.js';
+import {productById} from './catalog.js';
+import {RULES} from './rules.js';
+import {dailyAt,DomainError,isExpired,newProgress,applyCommand} from './model.js';
+import type {Command,Mode,Settings} from './model.js';
+import {ProgressStore,STORAGE_KEY,BACKUP_KEY} from './store.js';
+import {ManualFixtureEngine,LiveGameEngine} from './engine.js';
+import type {GameEngine} from './engine.js';
+import {Analytics} from './analytics.js';
+import CONFIG from './runtime-config.js';
+import type {PendingThrow} from './game/types.js';
+import {VendorFeedback} from './game/vendor-feedback.js';
+import {MODE_LABELS,isSpecial,isClearing,SPECIAL_RULES} from './special-modes.js';
+
+const route=document.body.dataset.route||'/';
+const inLab=route==='/__dev/ui/';
+const currentLab=['/__dev/game/v8/','/__dev/game/v9/','/__dev/game/v10/','/__dev/game/v11/','/__dev/game/special/'].includes(route);
+const physicsLab=(route==='/__dev/game/'||currentLab)&&CONFIG.stage==='frontend-preview';
+const localTestCredits=CONFIG.stage==='frontend-preview'&&['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&(physicsLab||inLab||route==='/'||route==='/games/ring-toss/');
+const progressKey=inLab?'folkplay.frontend-preview.v1':physicsLab?(currentLab?'folkplay.physics-lab.'+route.split('/')[3]:'folkplay.physics-lab.v4'):STORAGE_KEY;
+const site=document.getElementById('site')!;
+const dialog=document.getElementById('app-dialog') as HTMLDialogElement;
+const announcer=document.getElementById('announcer')!;
+const toastEl=document.getElementById('toast')!;
+const initialReduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let fault:'none'|'fail'|'unknown'='none';let unreadable=false;
+const store=new ProgressStore({
+ read(){if(inLab&&unreadable)throw new Error('Test read unavailable');return localStorage.getItem(progressKey);},
+ write(value){if(inLab&&fault==='fail'){fault='none';throw new Error('Test write failure');}localStorage.setItem(progressKey,value);if(inLab&&fault==='unknown'){fault='none';unreadable=true;throw new Error('Test confirmation unavailable');}}
+},Date.now(),initialReduce,localTestCredits);
+const engine:GameEngine=inLab?new ManualFixtureEngine():new LiveGameEngine();
+let instantShot='';let celebrationTimer=0;
+const vendorFeedback=new VendorFeedback(()=>store.state.settings,(active,readMouth)=>engine.setSpeaking?.(active,readMouth));
+engine.onCatch?.(event=>{
+ instantShot=event.shot;const head=event.catches.some(c=>c.target),points=event.catches.reduce((n,c)=>n+c.points,0);
+ if(!inLab){vendorFeedback.playForShot(event.shot,head?'head':'catch');if(state().settings.sound)soundCheck();}
+ const el=document.getElementById('catch-feedback');if(el){el.hidden=false;el.querySelector('strong')!.textContent='+'+points;el.querySelector('span')!.textContent=event.catches.length>1?event.catches.length+' CATCHES':'NICE CATCH';clearTimeout(celebrationTimer);celebrationTimer=window.setTimeout(()=>{el.hidden=true;},state().settings.reduceMotion?650:1000);}
+});
+const analytics=new Analytics({measurementId:CONFIG.analytics.measurementId??'',preview:CONFIG.stage==='frontend-preview'||!CONFIG.analytics.enabled});
+let modal='';let busy=false;let filter='all';let returnAction='';let success='';let toastTimer=0;let dragging:{x:number;y:number;time:number;pointer:number}|null=null;
+let currentDay=new Date().toISOString().slice(0,10);
+let lastOperation:Command|null=null;let audio:AudioContext|null=null;
+let ageChoice:Mode|'pack'|'daily'|null=null;
+let classicPack:'rings-20'|'rings-100'='rings-20';
+let inlineAgeAccepted=false;
+let pageWasHidden=false;
+let returningFromModal=false;
+let queuedModal:{name:string;trigger:string}|null=null;
+let queuedNavigation:string|null=null;
+let viewInterrupted=false;let preparingEngine=false;
+const touchPointer=matchMedia('(pointer: coarse) and (hover: none)');
+// Device emulation is restricted to the isolated localhost physics preview.
+const touchPreview=physicsLab&&localTestCredits&&new URLSearchParams(location.search).get('device')==='touch';
+let deviceLayout:GameLayout=gameLayout(innerWidth,innerHeight,touchPointer.matches||touchPreview);
+let menuCollapsed=deviceLayout.startsWith('mobile-');
+let cancelGesture=()=>{dragging=null;};
+const orientationDialog=document.createElement('dialog');
+orientationDialog.id='mobile-orientation';orientationDialog.className='orientation-gate';
+orientationDialog.setAttribute('aria-labelledby','orientation-title');
+orientationDialog.setAttribute('aria-describedby','orientation-description');
+orientationDialog.innerHTML=MobileOrientationPrompt();document.body.append(orientationDialog);
+orientationDialog.addEventListener('cancel',e=>e.preventDefault());
+function inputBlocked():boolean{return isGame()&&!inLab&&blocksGameInput(deviceLayout,menuCollapsed);}
+function syncGamePause():void{engine.setPaused?.(dialog.open||viewInterrupted||document.hidden||inputBlocked());}
+function syncDeviceLayout():void{
+ const previous=deviceLayout;
+ deviceLayout=gameLayout(innerWidth,innerHeight,touchPointer.matches||touchPreview);
+ if(deviceLayout.startsWith('mobile-')&&previous!==deviceLayout)menuCollapsed=true;
+ document.documentElement.dataset.gameLayout=isGame()&&!inLab?deviceLayout:'desktop';
+ if(previous!==deviceLayout)cancelGesture();
+ const blocked=isGame()&&!inLab&&deviceLayout==='mobile-portrait';
+ if(blocked){
+  cancelGesture();vendorFeedback.dismiss();void audio?.suspend();
+  if(!orientationDialog.open)orientationDialog.showModal();
+ }else if(orientationDialog.open)orientationDialog.close();
+ syncMenu();syncGamePause();
+}
+let ringScale=1;
+function refreshAim():void{
+ const percent=state().round?.status==='active'?Math.round(aim.power*100):0;
+ const range=document.getElementById('throw-power') as HTMLInputElement|null;if(range)range.value=String(percent);const output=document.getElementById('throw-power-value');if(output)output.textContent=percent+'%';
+ engine.aim?.(state().round?.mode==='magic'?{...aim,ringScale}:aim);
+}
+
+function resizeMagicRing(value:number):void{
+ if(inputBlocked()||state().round?.mode!=='magic'||state().round?.pendingShot||dialog.open)return;
+ ringScale=Math.round(Math.max(SPECIAL_RULES.magic.minScale,Math.min(SPECIAL_RULES.magic.maxScale,value))*100)/100;
+ const slider=document.getElementById('ring-size') as HTMLInputElement|null;if(slider)slider.value=String(ringScale);
+ const output=document.getElementById('ring-size-value');if(output)output.textContent=ringScale.toFixed(2)+'×';
+ engine.aim?.({...aim,ringScale});
+}
+function syncMenu():void {
+ const shell=site.querySelector<HTMLElement>('.stall-shell');
+ if(!shell)return;
+ shell.classList.toggle('menu-collapsed',menuCollapsed);
+ const toggle=shell.querySelector<HTMLButtonElement>('[data-action="toggle-menu"]');
+ toggle?.setAttribute('aria-expanded',String(!menuCollapsed));
+ const label=shell.querySelector('[data-menu-toggle-label]');if(label)label.textContent=menuCollapsed?'Show Modes':'Hide Menu';
+ const arrow=shell.querySelector('[data-menu-arrow]');if(arrow)arrow.textContent=menuCollapsed?'‹':'›';
+ const content=shell.querySelector<HTMLElement>('#stall-menu-content');if(content)content.inert=menuCollapsed;
+ const blocked=inputBlocked();
+ const viewport=shell.querySelector<HTMLElement>('#game-viewport');if(viewport)viewport.inert=blocked;
+ const controls=shell.querySelector<HTMLElement>('.special-controls');if(controls)controls.inert=blocked;
+ syncGamePause();
+}
+let aim={x:-.10762254901960785,power:0};let aimRound='';let physicsFlight:Promise<void>|null=null;let flightAbort:AbortController|null=null;
+const unsubscribeEngine=engine.onInterruption(()=>{viewInterrupted=true;dragging=null;openModal('graphics');announce('The game view was interrupted. New throws are paused.');});
+const id=()=>crypto.randomUUID();
+const state=()=>store.state;
+const isGame=()=>physicsLab||inLab||route==='/'||route==='/games/ring-toss/';
+function announce(message:string):void {announcer.textContent='';requestAnimationFrame(()=>{announcer.textContent=message;});}
+function toast(message:string):void {clearTimeout(toastTimer);toastEl.textContent=message;toastEl.hidden=false;announce(message);toastTimer=window.setTimeout(()=>{toastEl.hidden=true;},6500);}
+function focusAction(action:string):void {if(!action)return;document.querySelector<HTMLElement>(`[data-action="${CSS.escape(action)}"]`)?.focus();}
+function repaint():void {
+ engine.configureRound?.(state().round);vendorFeedback.configure();
+ if(state().round?.id!==aimRound){aimRound=state().round?.id??'';aim=state().round?.physicsVersion&&state().round?.physicsVersion!=='rapier-0.21-v1'?{x:-.10762254901960785,power:0}:{x:-.225,power:.16};}
+ if(route==='/collection/'){repaintCollection();engine.configure(state().settings);document.documentElement.dataset.reduceMotion=String(state().settings.reduceMotion);return;}
+ const focus=(document.activeElement as HTMLElement|null)?.dataset.action;
+ const retained=!inLab?site.querySelector('#game-viewport'):null;
+ site.innerHTML=renderPage(route,state(),localTestCredits);
+ syncMenu();
+ const powerPercent=state().round?.status==='active'?Math.round(aim.power*100):0;
+ const power=site.querySelector<HTMLInputElement>('#throw-power');if(power)power.value=String(powerPercent);const powerLabel=site.querySelector('#throw-power-value');if(powerLabel)powerLabel.textContent=powerPercent+'%';
+ const sizeInput=site.querySelector<HTMLInputElement>('#ring-size');if(sizeInput){sizeInput.value=String(ringScale);site.querySelector('#ring-size-value')!.textContent=ringScale.toFixed(2)+'×';}
+ if(retained)site.querySelector('#game-viewport')?.replaceWith(retained);
+ const viewport=site.querySelector<HTMLElement>('#game-viewport');if(viewport){viewport.dataset.shotState=state().round?.pendingShot?'in-flight':'ready';viewport.setAttribute('aria-busy',String(!!state().round?.pendingShot));}
+ document.documentElement.dataset.reduceMotion=String(state().settings.reduceMotion);
+ document.documentElement.dataset.quality=state().settings.quality;
+ engine.configure(state().settings);
+ if(inLab)renderLab();
+ bindScene();
+ syncDeviceLayout();
+ if(physicsLab)renderPhysicsLab();
+ if(focus)focusAction(focus);
+}
+function closeModal(fromHistory=false):void {
+ if(busy)return;
+ if(modal==='age-required')ageChoice=null;
+ modal='';dialog.close();syncGamePause();
+ if(!fromHistory&&history.state?.folkplayModal){returningFromModal=true;dialog.dataset.navigation='returning';history.back();}
+ else dialog.dataset.navigation='closed';
+ requestAnimationFrame(()=>focusAction(returnAction));
+}
+function openModal(name:string,trigger=''):void {
+ if(returningFromModal){queuedModal={name,trigger};return;}
+ returnAction=trigger||((document.activeElement as HTMLElement|null)?.dataset.action??returnAction);
+ modal=name;engine.setPaused?.(true);
+ dialog.dataset.navigation='open';
+ if(!dialog.open){history.pushState({folkplayModal:true},'',location.href);renderModal();dialog.showModal();}
+ else renderModal();
+ // The orientation prompt stays above saved-round and settings dialogs.
+ if(orientationDialog.open){orientationDialog.close();orientationDialog.showModal();}
+ queueMicrotask(()=>{if(!orientationDialog.open)dialog.querySelector<HTMLElement>('[data-initial-focus],.panel-head h2')?.focus();});
+}
+function panel(title:string,body:string,actions='',wide=false):void {
+ const active=document.activeElement as HTMLElement|null;const activeId=active?.id;
+ dialog.dataset.modal=modal;
+ dialog.innerHTML=`<section class="panel ${isGame()?'game-panel ':''}${wide?'wide':''}"><header class="panel-head"><h2 id="dialog-title" tabindex="-1">${title}</h2><button type="button" class="close" data-action="close" aria-label="Close ${escapeHTML(title)}"${busy?' disabled':''}>Close</button></header><div class="panel-body">${body}</div>${actions?`<div class="panel-actions">${actions}</div>`:''}</section>`;
+ dialog.setAttribute('aria-labelledby','dialog-title');
+ if(activeId)dialog.querySelector<HTMLElement>(`#${CSS.escape(activeId)}`)?.focus();
+}
+const balance=()=>`<div class="balance-line"><span>Coins <strong>${state().coins}</strong></span><span>Ring inventory <strong>${state().inventory}</strong></span></div>`;
+function requireAge(choice:typeof ageChoice=null):boolean {
+ if(state().age==='accepted')return true;
+ ageChoice=choice;
+ openModal('age-required');
+ return false;
+}
+async function transact(cmd:Command,onSuccess?:()=>void):Promise<boolean> {
+ if(busy)return false;
+ if(store.pending){openModal('unknown');return false;}
+ busy=true;lastOperation=cmd;if(modal)renderModal();
+ try{await store.commit(cmd,id());busy=false;repaint();onSuccess?.();return true;}
+ catch(error){
+  const e=error instanceof DomainError?error:new DomainError('unexpected','The action could not be completed. Your last confirmed record is unchanged.');
+  busy=false;success=e.message;
+  if(e.code==='coins-low')openModal('coins-low');else if(e.code==='rings-low')openModal('rings-low');else if(e.code==='expired')openModal('expired');else if(e.code==='unknown')openModal('unknown');else if(e.code==='save'||e.code==='corrupt')openModal('save-error');else toast(e.message);
+  repaint();return false;
+ }finally{busy=false;if(modal)renderModal();}
+}
+function gameAgeBlocked():boolean{return state().age==='denied'||(state().age!=='accepted'&&!inlineAgeAccepted);}
+function gameAgeField():string {
+ return state().age==='accepted'?'':state().age==='denied'?'<p class="game-inline-note">For adults 18 and over.</p>':`<label class="game-age-check"><input id="age-inline-confirm" type="checkbox"${inlineAgeAccepted?' checked':''}> I’m 18 or older.</label>`;
+}
+async function acceptGameAge():Promise<boolean>{
+ if(state().age==='accepted')return true;
+ if(gameAgeBlocked())return false;
+ return await transact({type:'age',value:'accepted'});
+}
+function inlineReward():string {
+ return `<div class="game-inline-note" role="status"><span>Not enough coins${dailyAt(state(),Date.now()).loginClaimed?'. Daily reward claimed; return next UTC day.':'. Your daily reward is ready.'}</span>${dailyAt(state(),Date.now()).loginClaimed?'':button('Claim 50 coins','inline-login','',busy||gameAgeBlocked())}</div>`;
+}
+function switchWarning(mode:Mode):string {
+ const r=state().round;return r?.status==='active'&&r.mode!==mode?`<p class="game-inline-note">Switching ends ${MODE_LABELS[r.mode]}. ${isSpecial(r.mode)?'Its entry fee is not refunded.':`${r.ringsLeft} unused round rings will be forfeited.`} Inventory and confirmed catches stay.</p>`:'';
+}
+function renderModal():void {
+ const disabled=busy;const s=state();
+ if(modal.startsWith('special:')){
+  const mode=SPECIAL_MODES.find(m=>m.id===modal.slice(8));if(!mode)return;
+  const same=s.round?.status==='active'&&s.round.mode===mode.id;
+  const facts=mode.id==='shower'?[['300','rings'],['10','per throw'],['30','throws']]:mode.id==='magic'?[['0.75–3×','ring size'],['40','prizes'],['5','head catches']]:[['40','prizes'],['5','head catches'],['100','coins / round']];
+  panel(mode.label,`<div class="mode-intro-art illustrated-mode--${mode.id}" aria-hidden="true"></div><div class="game-facts">${facts.map(([n,l])=>`<div><strong>${n}</strong><span>${l}</span></div>`).join('')}</div><p class="game-caption">${mode.id==='shower'?'Ten colorful rings fly together. Make every throw count.':mode.id==='magic'?'Resize your ring. Catch several prizes in one throw.':'Clear every prize, then catch the stallholder five times.'}</p>${balance()}${switchWarning(mode.id)}${gameAgeField()}${!same&&s.coins<100?inlineReward():''}<p class="safe-note">${same?'Your paid round is saved. Resume at no extra cost.':'One entry fee · Separate results · Cancel costs nothing'}</p>`,button('Cancel','close')+button(same?'Resume round':s.round?.status==='active'?'100 Coins · Switch':'100 Coins · Start',`start-special:${mode.id}`,'primary',disabled||gameAgeBlocked()||(!same&&s.coins<100)));return;
+ }
+ if(modal==='classic-intro'||modal==='exchange'||modal==='rings-low'){
+  const exchangeOnly=modal==='exchange',needsRings=s.inventory<RULES.rings.classicPerRound;
+  const buying=exchangeOnly||needsRings,pack=RULES.rings.packages.find(p=>p.id===classicPack)!;
+  const packs=buying?`<div class="game-pack-grid" role="group" aria-label="Ring packs">${RULES.rings.packages.map(p=>`<button type="button" class="game-pack ${p.id===classicPack?'selected':''}" aria-pressed="${p.id===classicPack}" data-action="classic-pack:${p.id}"${disabled?' disabled':''}><span class="pack-ring" aria-hidden="true"></span><strong>${p.rings} <small>Rings</small></strong><span class="pack-price">${p.coins} Coins</span>${p.rings===100?'<em>5 rounds</em>':'<em>1 round</em>'}</button>`).join('')}</div>`:'';
+  const startVerb=s.round?.status==='active'&&s.round.mode!=='classic'?'Switch':'Start';
+  const label=exchangeOnly?`${pack.coins} Coins · Exchange`:buying?`${pack.coins} Coins · ${startVerb}`:`Use 20 rings · ${startVerb}`;
+  panel(exchangeOnly?'Ring counter':'Classic Toss',`<div class="classic-hero" aria-hidden="true"><img src="/assets/game/products/brocade-lion.webp" alt=""><img src="/assets/game/products/bamboo-panda.webp" alt=""><img src="/assets/game/products/jade-rabbit.webp" alt=""><span></span></div><p class="game-caption">${exchangeOnly?'Pick your rings for the next round.':'20 rings. One round. Bring home your favorites.'}</p>${packs}${balance()}${exchangeOnly?'':switchWarning('classic')}${gameAgeField()}${buying&&s.coins<pack.coins?inlineReward():''}<p class="safe-note">${buying&&!exchangeOnly?`${pack.rings} rings added · 20 used now${pack.rings>20?' · 80 stay in inventory':''}`:exchangeOnly?'Exchange only. Start whenever you are ready.':'Uses inventory · No extra coin charge'}</p>`,button('Cancel','close')+button(label,exchangeOnly?'exchange-selected':'classic-start','primary',disabled||gameAgeBlocked()||(buying&&s.coins<pack.coins)));return;
+ }
+ if(modal==='graphics'){panel('Let’s restore the view','<p>The game view was interrupted. New throws are paused while the original saved record is checked.</p><div class="notice">Confirmed catches and unallocated inventory stay. An unsettled throw needs its original result before another throw can start.</div>',button('Check saved round','restore-view','primary',disabled));return;}
+ if(modal==='coins-low'){panel('Not enough coins',`${balance()}<p>${escapeHTML(success||'Choose a pack or mode within your balance.')} Claim available daily rewards or return when more coins are available.</p>`,button('Daily rewards','daily','primary')+button('Back to the stall','close'));return;}
+ if(modal==='daily'){
+  const day=dailyAt(s,Date.now());
+  const tasks=RULES.coins.missions.map(m=>{const goal=m.id==='throws-10'?10:m.id==='rounds-1'?1:2;const count=m.id==='throws-10'?day.throws:day.rounds;const claimed=day.missions.includes(m.id);return `<div class="task-row"><div>${m.id==='throws-10'?'Throw 10 rings':`Finish ${goal} ${goal===1?'round':'rounds'}`}<small>${Math.min(count,goal)} / ${goal} ${m.id==='throws-10'?'valid throws':'completed'}</small></div>${button(claimed?'Claimed':disabled?'Confirming…':`Claim ${m.coins}`,`mission:${m.id}`,'primary',disabled||claimed||count<goal)}</div>`;}).join('');
+  panel('Your daily coins',`<div class="eyebrow">Daily rewards · UTC day ${day.day}</div><div class="reward-strip"><div><h3>50 login coins</h3><p>${day.loginClaimed?'Claimed today. Come back next UTC day.':'Ready to claim for today.'}</p></div>${button(day.loginClaimed?'Claimed':disabled?'Confirming…':'Claim 50','claim-login','primary',disabled||day.loginClaimed)}</div><h3 class="block-gap">Classic Toss tasks</h3>${tasks}<p class="safe-note">Each reward can be claimed once per UTC day. </p>${success?`<p class="inline-status" role="status">${escapeHTML(success)}</p>`:''}`,button('Back to the stall','close','primary',disabled),true);return;
+ }
+ if(modal==='settings'){
+  const fullscreen=button(document.body.classList.contains('game-expanded')?'Exit full screen':'Full screen','fullscreen');
+  const viewShortcuts=site.querySelector('.stall-shell')
+   ? fullscreen+button('My scores','scores')+href('Collection','/collection/','button')+href('How to Play','/how-to-play/','button')
+   : button('Expand game','expand')+fullscreen;
+  const p=s.settings;panel('Settings',`<div class="view-controls">${viewShortcuts}</div><form id="settings-form"><div class="settings-row"><label for="set-sound">Sound<small>Game effects and original Chinese vendor voice</small></label><input id="set-sound" name="sound" type="checkbox"${p.sound?' checked':''}></div><div class="settings-row"><label for="set-volume">Volume</label><input id="set-volume" name="volume" type="range" min="0" max="100" value="${p.volume}"></div><div class="settings-row"><label for="set-subtitles">Event subtitles<small>Only when an event line plays</small></label><input id="set-subtitles" name="subtitles" type="checkbox"${p.subtitles?' checked':''}></div><div class="settings-row"><label for="set-quality">Quality</label><select id="set-quality" name="quality">${['auto','low','high'].map(v=>`<option value="${v}"${v===p.quality?' selected':''}>${v[0]!.toUpperCase()+v.slice(1)}</option>`).join('')}</select></div><div class="settings-row"><label for="set-motion">Reduce motion<small>Shorter celebrations and fewer effects</small></label><input id="set-motion" name="reduceMotion" type="checkbox"${p.reduceMotion?' checked':''}></div></form><p class="safe-note">Low quality limits render resolution and turns off shadows. These settings apply to the live 3D scene.</p>`,button(disabled?'Saving…':'Save settings','save-settings','primary',disabled)+button('Preview vendor voice','test-sound','',disabled));return;
+ }
+ if(modal==='age-required'){
+  panel('For adults 18 and over',s.age==='denied'?'<p>You can’t continue into this game if you’re under 18.</p>':'<p>Confirm your age eligibility before using game resources.</p><label class="check-example"><input id="age-dialog-confirm" type="checkbox"> I’m 18 or older.</label>',s.age==='denied'?button('Close','close','primary'):button('Continue','confirm-age','primary',!document.querySelector<HTMLInputElement>('#age-dialog-confirm')?.checked));return;
+ }
+ if(modal==='resume'){
+  const r=s.round;if(!r){panel('No unfinished round','<p>Your last confirmed record has no active round.</p>',button('Back to the stall','close','primary'));return;}
+  panel('Your round is still here',`<div class="eyebrow">${MODE_LABELS[r.mode]} · This browser</div><div class="result-grid"><div><strong>${isClearing(r.mode)?r.throws:r.ringsLeft}</strong><span>${isClearing(r.mode)?'Rings used':'Rings left'}</span></div><div><strong>${r.score}</strong><span>Points so far</span></div><div><strong>${s.inventory}</strong><span>Inventory</span></div></div><p>Resume the same saved round, without assigning more rings or charging coins again.</p>${r.pendingShot?'<div class="notice">A throw is paused. Resume it, or leave this round to discard its unconfirmed result.</div>':''}`,button('Resume round','resume','primary')+button('Leave this round','leave','',disabled));return;
+ }
+ if(modal==='leave'||modal.startsWith('switch:')){
+  const remaining=s.round?.ringsLeft??0;
+  panel(modal.startsWith('switch:')?`Switch to ${MODE_LABELS[modal.slice(7) as Mode]}?`:'Leave this round?',`<p>${isSpecial(s.round?.mode??'')?'Leaving closes this paid round. The entry fee is not refunded.':`The ${remaining} unused rings already assigned to this round will be forfeited.`}</p>${s.round?.pendingShot?'<p>The paused throw will be discarded without scoring. Spent coins and assigned rings are not refunded.</p>':''}<div class="notice">Unallocated inventory and confirmed catches stay. An abandoned round does not count as a completed-round task.</div>`,button('Keep playing','close','primary')+button(modal.startsWith('switch:')?'Leave and switch':'Leave round','confirm-leave','',disabled));return;
+ }
+ if(modal==='expired'){panel('This round has expired',`<p>The saved round is more than 24 hours old. Its unused assigned rings expire; your unallocated inventory and confirmed catches stay.</p>${balance()}`,button('Check saved record','expire','primary',disabled));return;}
+ if(modal==='result'){
+  const r=s.round;if(!r)return;
+  panel(`${MODE_LABELS[r.mode]} · ${r.status==='complete'?'Results':'Round ended'}`,ScoreResult(s,r),button('Back to the stall','close')+button('Play again',isSpecial(r.mode)?`special:${r.mode}`:'classic-intro','primary')+button('My scores','scores'));return;
+ }
+ if(modal==='scores'){panel('My scores',ScoreHistory(s),button('Back to the stall','close','primary'));return;}
+ if(modal.startsWith('detail:')){
+  const p=productById(modal.slice(7));if(!p)return;
+  panel(p.name,`<div class="eyebrow">${s.collection[p.id]?'Collected':'Not collected'}</div><img class="detail-image" src="${p.image}" alt="${escapeHTML(p.name+' · '+p.note)}"><p>${p.series} · ${p.note}. </p><div class="notice">${s.collection[p.id]?'Unlocked in this browser’s collection.':'Catch a figurine in Classic Toss or a special mode to add it to your collection.'}</div>`,button('Back to collection','close','primary'));return;
+ }
+ if(modal==='save-error'||modal==='unknown'){
+  const unknown=modal==='unknown';
+  panel(unknown?'Checking the original action':'Progress hasn’t been saved',`<div class="notice error" role="alert">${escapeHTML(success||store.message||'This browser could not save the latest game record.')}</div><p>${unknown?'Your result is not confirmed. Check the original request before starting another resource action.':'Your last confirmed record is unchanged. Keep this page open and try again.'}</p>`,button('Check saved record','query-save','primary',disabled)+(!unknown&&lastOperation?button('Retry action','retry-save','',disabled):''));return;
+ }
+ if(modal==='privacy-choices'){
+  panel('Privacy choices',(analytics.configured?'<p>Optional analytics loads only after you allow it. You can reject it or change your preference here.</p>':'<p>Optional analytics is currently disabled. No analytics or advertising scripts are loaded.</p>')+'<p>Your choice does not affect gameplay.</p><p>Current analytics preference: <strong>'+analytics.consent+'</strong></p>',button('Reject optional analytics','consent:rejected','primary')+button('Allow optional analytics','consent:accepted'));return;
+ }
+ if(modal==='recovery'){
+  panel('Start a fresh local record?',`<p>The current local record could not be read. Its original text will be copied to a local recovery key before a fresh record is created. This affects saved progress in this browser only.</p>`,button('Keep existing record','close','primary')+button('Back up and start fresh','recover','',disabled));
+ }
+}
+async function startMode(mode:Mode,pack?:'rings-20'|'rings-100'):Promise<void> {
+ if(!(modal==='classic-intro'||modal==='rings-low'||modal.startsWith('special:')?await acceptGameAge():requireAge(mode)))return;
+ if(state().round?.status==='active'){if(state().round!.mode===mode){closeModal();if(state().round?.pendingThrow)void runOriginalThrow(state().round!.pendingThrow!);return;}if(modal!==(isSpecial(mode)?'special:'+mode:'classic-intro')&&modal!=='rings-low'){openModal(isSpecial(mode)?'special:'+mode:'classic-intro');return;}}
+ if(isSpecial(mode)||pack){try{await engine.prepare(mode,'');}catch{toast('The game view is not ready. No coins were charged.');return;}}
+ const currentRound=state().round,replaceRound=currentRound?.status==='active'&&currentRound.mode!==mode;
+ if(replaceRound){flightAbort?.abort();await physicsFlight;vendorFeedback.dismiss();}
+ await transact({type:'start',mode,...(pack?{pack}:{}),...(replaceRound?{replaceRound:true}:{})},()=>{if(deviceLayout.startsWith('mobile-')){menuCollapsed=true;syncMenu();}ringScale=1;success='';closeModal();resizeMagicRing(1);if(!inLab)vendorFeedback.play('welcome');});
+}
+async function confirmAge():Promise<void> {
+ const check=document.querySelector<HTMLInputElement>(dialog.open?'#age-dialog-confirm':'#age-confirm');if(!check?.checked||state().age==='denied')return;
+ const choice=ageChoice;
+ if(!await transact({type:'age',value:'accepted'}))return;
+ closeModal();
+ if(choice==='pack'){
+  success='';openModal('exchange');
+  return;
+ }
+ if(choice==='daily'){success='';openModal('daily');return;}
+ if(choice){openModal(isSpecial(choice)?'special:'+choice:'classic-intro');return;}
+ menuCollapsed=false;syncMenu();
+}
+function settingsFromForm():Settings {
+ const form=document.getElementById('settings-form') as HTMLFormElement;const f=new FormData(form);
+ return {sound:f.has('sound'),volume:Number(f.get('volume')),subtitles:f.has('subtitles'),quality:f.get('quality') as Settings['quality'],reduceMotion:f.has('reduceMotion')};
+}
+function soundCheck(settings=state().settings):void {
+ if(!settings.sound||settings.volume===0){toast('Sound is off.');return;}
+ try{audio??=new AudioContext();void audio.resume();const osc=audio.createOscillator(),gain=audio.createGain();osc.connect(gain);gain.connect(audio.destination);gain.gain.setValueAtTime(settings.volume/100*.1,audio.currentTime);gain.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.2);osc.frequency.value=660;osc.start();osc.stop(audio.currentTime+.2);}catch{toast('Audio could not start. Your sound preference is still saved.');}
+}
+async function querySave():Promise<void> {
+ unreadable=false;
+ try{store.query();success='The original saved record has been checked.';repaint();closeModal();toast(success);}
+ catch(e){success=e instanceof Error?e.message:'The saved record could not be checked.';modal=store.status==='corrupt'?'save-error':store.status==='failed'?'save-error':'unknown';renderModal();}
+}
+async function dispatch(action:string):Promise<void> {
+ if(action==='toggle-menu'){
+  if(state().round?.pendingShot){toast('Let this ring settle before changing the view.');return;}
+  menuCollapsed=!menuCollapsed;cancelGesture();if(!menuCollapsed&&deviceLayout==='mobile-landscape')vendorFeedback.dismiss();syncMenu();engine.configure(state().settings);return;
+ }
+ if(action.startsWith('special:')){const mode=action.slice(8);if(isSpecial(mode))openModal(action,action);return;}
+ if(action.startsWith('start-special:')){const mode=action.slice(14);if(isSpecial(mode))await startMode(mode);return;}
+ if(action==='preview-credit'&&localTestCredits){await transact({type:'preview-credit'},()=>{closeModal();toast('5,000 test coins added. Local playtest only.');});return;}
+ if(action==='classic-intro'){const r=state().round;if(r?.status==='active'&&r.mode==='classic'){await startMode('classic');return;}openModal(action,action);return;}
+ if(busy&&action!=='privacy-choices')return;
+ if(action==='close'){closeModal();return;}
+ if(action==='confirm-age'){await confirmAge();return;}
+ if(action==='deny-age'){await transact({type:'age',value:'denied'});return;}
+ if(action==='settings'){openModal('settings',action);return;}
+ if(action==='scores'){openModal('scores',action);return;}
+ if(action==='sound'){await transact({type:'settings',value:{...state().settings,sound:!state().settings.sound}});return;}
+ if(action==='save-settings'){await transact({type:'settings',value:settingsFromForm()},()=>{success='';closeModal();toast('Settings saved in this browser.');});return;}
+ if(action==='test-sound'){vendorFeedback.preview(settingsFromForm());return;}
+ if(action==='exchange'){success='';openModal('exchange',action);return;}
+ if(action==='daily'){if(requireAge('daily')){success='';openModal('daily',action);}return;}
+ if(action.startsWith('quick-pack:')){
+  if(state().age!=='accepted'){classicPack=action.slice('quick-pack:'.length) as typeof classicPack;openModal('exchange');return;}
+  const offer=RULES.rings.packages.find(p=>p.id===action.slice('quick-pack:'.length));
+  if(offer)await transact({type:'exchange',pack:offer.id},()=>toast(`${offer.rings} rings added for ${offer.coins} coins.`));
+  return;
+ }
+ if(action.startsWith('classic-pack:')){classicPack=action.slice(13) as typeof classicPack;renderModal();return;}
+ if(action==='classic-start'){await startMode('classic',state().inventory<20?classicPack:undefined);return;}
+ if(action==='exchange-selected'){
+  if(!await acceptGameAge())return;
+  const offer=RULES.rings.packages.find(p=>p.id===classicPack)!;
+  await transact({type:'exchange',pack:classicPack},()=>{modal='classic-intro';success='';announce(`${offer.rings} rings added. Ready to start.`);});return;
+ }
+ if(action==='inline-login'){if(await acceptGameAge())await transact({type:'login'},()=>{success='50 coins added.';announce(success);});return;}
+ if(action==='claim-login'){if(requireAge())await transact({type:'login'},()=>{success='50 login coins added.';analytics.event('daily_reward_claimed',{count:50});announce(success);});return;}
+ if(action.startsWith('mission:')){if(requireAge())await transact({type:'mission',mission:action.slice(8)},()=>{success='Task reward confirmed in the local record.';announce(success);});return;}
+ if(action==='classic'){await startMode(action);return;}
+ if(action==='resume'){if(isExpired(state().round,Date.now()))openModal('expired');else {closeModal();if(state().round?.pendingThrow)void runOriginalThrow(state().round!.pendingThrow!);}return;}
+ if(action==='leave'){openModal('leave');return;}
+ if(action==='confirm-leave'){
+  const next=modal.startsWith('switch:')?modal.slice(7) as Mode:null;
+  if(await transact({type:'leave',discardPending:true})){flightAbort?.abort();await physicsFlight;vendorFeedback.dismiss();engine.configureRound?.(state().round);if(next)openModal(isSpecial(next)?'special:'+next:next==='classic'?'classic-intro':'resume');else openModal('result');}return;
+ }
+ if(action==='expire'){flightAbort?.abort();await transact({type:'expire'},()=>{closeModal();toast('Expired round closed. Inventory and confirmed catches stay.');});return;}
+ if(action==='query-save'){await querySave();return;}
+ if(action==='retry-save'&&lastOperation){const cmd=lastOperation;await transact(cmd,()=>{closeModal();toast('Action saved.');});return;}
+ if(action==='privacy-choices'){openModal(action,action);return;}
+ if(action.startsWith('consent:')){analytics.setConsent(action.slice(8) as 'accepted'|'rejected');try{localStorage.setItem('folkplay.analytics-choice',analytics.consent);}catch{/* Choice remains effective in this page. */}closeModal();toast('Analytics preference updated.');return;}
+ if(action.startsWith('filter:')){filter=action.slice(7);repaintCollection();return;}
+ if(action.startsWith('detail:')){openModal(action,action);return;}
+ if(action==='reload-scene'&&!inLab){void mountLiveView();return;}
+ if(action==='expand'){document.body.classList.toggle('game-expanded');document.querySelectorAll('[data-action=expand]').forEach(el=>{el.textContent=document.body.classList.contains('game-expanded')?'Exit expanded view':'Expand game';});if(dialog.open)closeModal();return;}
+ if(action==='fullscreen'){
+  if(site.querySelector('.game-shell')){
+   try{
+    if(document.fullscreenElement)await document.exitFullscreen();
+    else if(!document.body.classList.toggle('game-expanded'))document.querySelector<HTMLElement>('.game-shell')?.scrollIntoView();
+    else await document.documentElement.requestFullscreen();
+   }catch{toast('Expanded view is ready. Browser full screen is unavailable.');}
+   if(dialog.open)closeModal();
+  }
+  return;
+ }
+ if(action==='reload-scene'){const art=document.getElementById('stall-art') as HTMLImageElement|null;if(art){document.querySelectorAll<HTMLSourceElement>('.scene source').forEach(s=>{s.srcset=(s.dataset.original||s.srcset).split('?')[0]+'?retry='+Date.now();});art.src=(art.dataset.original||art.src).split('?')[0]+'?retry='+Date.now();}return;}
+ if(action==='restore-view'){try{engine.debugContext?.(false);store.query();if(state().round)await engine.prepare(state().round!.mode,state().round!.id);viewInterrupted=false;repaint();closeModal();if(state().round?.pendingThrow)void runOriginalThrow(state().round!.pendingThrow!);else toast('Saved local record checked. No rings were charged again.');}catch{toast('The original saved view could not be restored yet. New throws stay paused.');}return;}
+ if(action==='ring-smaller'||action==='ring-larger'){resizeMagicRing(ringScale+(action==='ring-smaller'?-.1:.1));return;}
+ if(action==='skip-celebration'){engine.dismissFeedback?.();vendorFeedback.dismiss();const el=document.getElementById('catch-feedback');if(el)el.hidden=true;return;}
+ if(physicsLab&&action==='debug:loss'){engine.debugContext?.(true);return;}
+ if(physicsLab&&action==='debug:restore'){engine.debugContext?.(false);return;}
+ if(action==='recover-prompt'){openModal('recovery');return;}
+ if(action==='recover'){
+  try{const raw=localStorage.getItem(progressKey);if(raw!==null)localStorage.setItem(BACKUP_KEY,raw);store.replaceFixture(newProgress(Date.now(),initialReduce));closeModal();repaint();toast('A fresh local record is ready. The original record was backed up locally.');}catch{toast('Recovery could not be saved. The existing record was kept.');}return;
+ }
+ if(inLab)await labAction(action);
+}
+import {Collection,PreviewNotice} from './components.js';
+function repaintCollection():void {const focus=(document.activeElement as HTMLElement)?.dataset.action;site.innerHTML=PreviewNotice()+Collection(state(),filter);if(focus)focusAction(focus);}
+async function mountLiveView():Promise<void> {
+ const viewport=document.getElementById('game-viewport'),host=document.getElementById('webgl-host');if(!viewport||!host)return;
+ const loading=document.getElementById('game-loading')!,error=document.getElementById('game-load-error')!;
+ loading.hidden=false;error.hidden=true;
+ try{await engine.mount?.(host);await engine.prepare(state().round?.mode??'classic',state().round?.id??'');loading.hidden=true;error.hidden=true;syncGamePause();}
+ catch{loading.hidden=true;error.hidden=false;announce('The 3D view could not start. Check WebGL support or retry.');}
+}
+function bindScene():void {
+ const viewport=document.getElementById('game-viewport');if(!viewport)return;
+ const notice=document.querySelector<HTMLElement>('.preview-notice');if(notice)document.documentElement.style.setProperty('--preview-height',notice.offsetHeight+'px');
+ if(viewport.dataset.bound==='true')return;
+ viewport.dataset.bound='true';
+ if(!inLab){void mountLiveView();}
+ else {
+  const art=document.getElementById('stall-art') as HTMLImageElement;
+  const loading=document.getElementById('game-loading')!,error=document.getElementById('game-load-error')!;
+  art.dataset.original=art.src;viewport.querySelectorAll<HTMLSourceElement>('source').forEach(source=>{source.dataset.original=source.srcset;});
+  loading.hidden=art.complete;art.onload=()=>{loading.hidden=true;error.hidden=true;};art.onerror=()=>{loading.hidden=true;error.hidden=false;};
+ }
+ const surface=document.createElement('div');surface.className='throw-surface';surface.setAttribute('aria-hidden','true');viewport.append(surface);
+ const touches=new Map<number,{x:number;y:number}>();let pinch:{distance:number;scale:number}|null=null,wasPinch=false;
+ cancelGesture=()=>{const pointers=new Set([...touches.keys(),...(dragging?[dragging.pointer]:[])]);for(const pointer of pointers)if(surface.hasPointerCapture(pointer))surface.releasePointerCapture(pointer);dragging=null;touches.clear();pinch=null;wasPinch=false;};
+ surface.addEventListener('pointerdown',e=>{
+  if(inputBlocked()||dialog.open||document.hidden)return;
+  if(state().round?.status!=='active'){
+   const rect=viewport.getBoundingClientRect();
+   if(e.button===0&&!busy&&(!engine.canGrabRing||engine.canGrabRing((e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2))){e.preventDefault();openModal('classic-intro');}
+   return;
+  }
+  if(state().round?.mode==='magic'&&!state().round?.pendingShot){touches.set(e.pointerId,{x:e.clientX,y:e.clientY});surface.setPointerCapture(e.pointerId);if(touches.size>=2){const [a,b]=[...touches.values()];pinch={distance:Math.max(1,Math.hypot(a!.x-b!.x,a!.y-b!.y)),scale:ringScale};wasPinch=true;dragging=null;return;}}
+ if(e.button!==0||busy||dialog.open||state().round?.status!=='active'||state().round?.pendingShot)return;const bounds=viewport.getBoundingClientRect();if(engine.canGrabRing&&!engine.canGrabRing((e.clientX-bounds.left)/bounds.width*2-1,1-(e.clientY-bounds.top)/bounds.height*2))return;vendorFeedback.dismiss();dragging={x:e.clientX,y:e.clientY,time:performance.now(),pointer:e.pointerId};surface.setPointerCapture(e.pointerId);refreshAim();});
+ surface.addEventListener('pointermove',e=>{
+  if(inputBlocked())return;
+  if(touches.has(e.pointerId))touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pinch&&touches.size>=2){const [a,b]=[...touches.values()];resizeMagicRing(pinch.scale*Math.hypot(a!.x-b!.x,a!.y-b!.y)/pinch.distance);return;}
+ if(!dragging)return;const rect=viewport.getBoundingClientRect();aim=dragAim(e.clientX-dragging.x,dragging.y-e.clientY,rect.width,rect.height);refreshAim();});
+ surface.addEventListener('pointercancel',cancelGesture);
+ surface.addEventListener('pointerup',e=>{touches.delete(e.pointerId);if(wasPinch){dragging=null;if(touches.size===0){pinch=null;wasPinch=false;}return;}const start=dragging;dragging=null;if(!start||start.pointer!==e.pointerId)return;const dy=start.y-e.clientY;if(dy<18){toast('Throw cancelled. No ring used.');return;}const rect=viewport.getBoundingClientRect();aim=dragAim(e.clientX-start.x,dy,rect.width,rect.height);refreshAim();void throwRing(aim.x,aim.power);});
+ viewport.addEventListener('keydown',e=>{if(inputBlocked()||dialog.open)return;if(e.key==='['||e.key===']'){e.preventDefault();resizeMagicRing(ringScale+(e.key==='['?-.1:.1));return;}if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();if(state().round?.pendingShot)return;aim={x:Math.max(-1,Math.min(1,aim.x+(e.key==='ArrowLeft'?-.025:e.key==='ArrowRight'?.025:0))),power:Math.max(0,Math.min(1,aim.power+(e.key==='ArrowUp'?.025:e.key==='ArrowDown'?-.025:0)))};refreshAim();announce('Aim '+aim.x.toFixed(2)+', strength '+Math.round(aim.power*100)+' percent');}if(e.key===' '||e.key==='Enter'){e.preventDefault();void throwRing(aim.x,aim.power);}});
+}
+async function throwRing(x:number,power:number):Promise<void> {
+ 
+ if(inputBlocked()||busy||dialog.open||preparingEngine||physicsFlight)return;
+ const r=state().round;if(!r||r.status!=='active'){openModal('classic-intro');return;}
+ if(!requireAge())return;
+ if(viewInterrupted){openModal('graphics');return;}
+ if(isExpired(r,Date.now())){openModal('expired');return;}
+ if(r.pendingThrow){openModal('resume');return;}
+ preparingEngine=true;try{await engine.prepare(r.mode,r.id);}catch{viewInterrupted=true;openModal('graphics');return;}finally{preparingEngine=false;}
+ if(inputBlocked()||dialog.open||document.hidden)return;
+ const shot=id();if(!await transact({type:'throw',shot,input:engine.captureInput?.({x,power,...(r.mode==='magic'?{ringScale}:{})})??{x,power,...(r.mode==='magic'?{ringScale}:{})}}))return;
+ if(!inLab){vendorFeedback.beginShot(shot);vendorFeedback.warm();vendorFeedback.playForShot(shot,'throw');}
+ const pending=state().round?.pendingThrow;if(pending)await runOriginalThrow(pending);
+}
+async function runOriginalThrow(pending:PendingThrow):Promise<void> {
+ if(physicsFlight)return physicsFlight;
+ flightAbort=new AbortController();if(!inLab)vendorFeedback.beginShot(pending.shot);
+ physicsFlight=(async()=>{
+  try{
+   const r=state().round;if(!r||r.status!=='active'||r.pendingShot!==pending.shot)return;
+   await engine.prepare(r.mode,r.id);
+   const checkpoint=async(step:number)=>{try{await store.commit({type:'checkpoint',shot:pending.shot,step},pending.shot+':checkpoint:'+step);}catch(error){engine.setPaused?.(true);success=error instanceof Error?error.message:'The original throw could not be saved.';openModal(store.pending?'unknown':'save-error');throw error;}};
+   const result=await engine.throw(pending,flightAbort!.signal,pending,inLab?undefined:checkpoint);
+   if(state().round?.id!==r.id||state().round?.pendingShot!==pending.shot||state().round?.status!=='active')return;
+   const fresh=!!result.product&&!state().collection[result.product];
+   if(await transact({type:'settle',shot:pending.shot,...result})){
+    const award=state().round!.lastAward!;engine.feedback?.(result,award);
+    const head=result.target==='vendor-head',headCount=state().round?.vendorHits??0;
+    const missEvent=result.position?Math.abs(result.position.x)>1.8?'miss-wide':result.position.z>1.65?'miss-short':result.position.z< -2.6?'miss-long':'miss':'miss';
+    if(!inLab&&instantShot!==pending.shot)vendorFeedback.playForShot(pending.shot,head?(headCount>=5?'crown':headCount>1?'repeat-head':'head'):result.product?(result.points>=5?'rare-catch':fresh&&r.mode==='classic'?'new-collection':'catch'):missEvent);
+    if((result.product||head)&&instantShot!==pending.shot)soundCheck();
+    const celebration=document.getElementById('catch-feedback');if(celebration&&(result.product||head)&&instantShot!==pending.shot){celebration.hidden=false;const title=celebration.querySelector('strong')!,detail=celebration.querySelector('span')!;title.textContent=award.headCapped?'Ring crown!':`+${award.total}`;detail.textContent=award.headCapped?'Five scored head catches reached. This ring is just for fun.':award.bonus?`${award.streak} HIT STREAK · +${award.bonus} bonus`:head?'You caught the stallholder!':fresh&&r.mode==='classic'?'NEW KEEPSAKE':'NICE CATCH';setTimeout(()=>{celebration.hidden=true;},state().settings.reduceMotion?700:1800);}
+    analytics.event('ring_thrown',{mode:r.mode});if(result.product)analytics.event('ring_hit',{mode:r.mode,product_id:result.product});
+    if(state().round?.status==='complete')openModal('result');else announce(result.product||head?`Catch confirmed · +${award.total} points`:'Ring settled · no catch.');
+   }
+  }catch{const saved=state().round;if(saved?.status==='active'&&saved.pendingShot){engine.setPaused?.(true);if(!modal)toast('The original throw is saved. Resume it to continue; no extra ring will be charged.');}}
+ })().finally(()=>{physicsFlight=null;flightAbort=null;});return physicsFlight;
+}
+function renderLab():void {
+ const target=document.getElementById('test-lab');if(!target)return;
+ target.innerHTML=`<section class="test-lab"><div><h2>Frontend UI test tools</h2><p>Manual fixture outcomes, not 3D physics. Uses this browser’s separate preview record.</p></div><div class="lab-actions">${button('Test hit','test-hit','primary')}${button('Test miss','test-miss')}${button('Finish test round','test-finish')}${button('Classic Toss','classic')}${button('Daily rewards','daily')}${button('Resume dialog','test-resume')}${button('Leave dialog','leave')}${button('View interruption','test-interruption')}${button('Scene load failure','test-load-failure')}</div><h3>Load an explicit test scenario</h3><div class="lab-actions">${[['new','New player'],['low','Low coins'],['task','Task ready'],['resume','Saved round'],['expired','Expired round']].map(([key,label])=>button(label!,'fixture:'+key)).join('')}</div><h3>Next save: controlled fault</h3><div class="lab-actions">${button('Fail before write','fault:fail')}${button('Lose confirmation after write','fault:unknown')}${button('Restore storage / query','query-save')}${button('Recovery dialog','test-corrupt')}</div><p>Pending test shot: <code>${state().round?.pendingShot?'yes':'none'}</code> · Store: <strong>${store.status}</strong></p></section>`;
+}
+async function labAction(action:string):Promise<void> {
+ if(action==='test-interruption'){if(engine instanceof ManualFixtureEngine)engine.interrupt();return;}
+ if(action==='test-load-failure'){const art=document.getElementById('stall-art') as HTMLImageElement;document.querySelectorAll<HTMLSourceElement>('.scene source').forEach(s=>{s.srcset='/__dev/missing-stall.webp';});art.src='/__dev/missing-stall.webp';return;}
+ if(action==='test-hit'||action==='test-miss'){if(engine instanceof ManualFixtureEngine)engine.next=action==='test-hit'?{product:'bamboo-panda',points:2}:{product:null,points:0};await throwRing(0,.5);return;}
+ if(action==='test-finish'){
+  if(engine instanceof ManualFixtureEngine)engine.next={product:null,points:0};
+  for(let i=0;i<20;i++){const r=state().round;if(!r||r.status!=='active')break;await throwRing(0,.5);if(store.status!=='ready')break;}return;
+ }
+ if(action==='test-resume'){openModal('resume');return;}
+ if(action.startsWith('fault:')){fault=action.slice(6) as 'fail'|'unknown';toast('Controlled storage fault armed for the next test save.');return;}
+ if(action==='test-corrupt'){openModal('recovery');return;}
+ if(action.startsWith('fixture:')){
+  const key=action.slice(8);let s=newProgress(Date.now(),initialReduce);if(key!=='new')s=applyCommand(s,{type:'age',value:'accepted'},'fixture-age',Date.now());
+  if(key==='low')s.coins=10;
+  if(key==='task')s.daily.throws=10;
+  if(key==='resume'||key==='expired'){
+   s.inventory=100;s=applyCommand(s,{type:'start',mode:'classic'},'fixture-round',Date.now());s.round!.throws=7;s.round!.ringsLeft=13;s.round!.score=6;s.round!.hits=3;if(key==='expired')s.round!.createdAt=Date.now()-25*3600000;
+  }
+  try{unreadable=false;fault='none';store.replaceFixture(s);closeModal();repaint();toast('Explicit test scenario loaded.');if(key==='resume')openModal('resume');if(key==='expired')openModal('expired');}catch{toast('Test fixture could not be saved.');}return;
+ }
+}
+document.addEventListener('click',e=>{const anchor=(e.target as Element).closest<HTMLAnchorElement>('a[href]');if(returningFromModal&&anchor&&anchor.origin===location.origin){e.preventDefault();queuedNavigation=anchor.href;return;}const target=(e.target as Element).closest<HTMLElement>('[data-action]');if(!target||target instanceof HTMLButtonElement&&target.disabled)return;const action=target.dataset.action;if(action){e.preventDefault();void dispatch(action);}});
+document.addEventListener('change',e=>{const input=e.target as HTMLInputElement;if(input.id==='age-inline-confirm'){inlineAgeAccepted=input.checked;renderModal();return;}if(input.id==='age-confirm'||input.id==='age-dialog-confirm'){const scope=input.id==='age-confirm'?site:dialog;const btn=scope.querySelector<HTMLButtonElement>('[data-action="confirm-age"]');if(btn)btn.disabled=!input.checked;}});
+dialog.addEventListener('cancel',e=>{e.preventDefault();closeModal();});
+window.addEventListener('popstate',()=>{if(returningFromModal){returningFromModal=false;dialog.dataset.navigation='closed';if(queuedNavigation){const url=queuedNavigation;queuedNavigation=null;queuedModal=null;location.assign(url);return;}const next=queuedModal;queuedModal=null;if(next)openModal(next.name,next.trigger);return;}if(dialog.open)closeModal(true);});
+window.addEventListener('resize',()=>{const notice=document.querySelector<HTMLElement>('.preview-notice');if(notice)document.documentElement.style.setProperty('--preview-height',notice.offsetHeight+'px');if(dragging){cancelGesture();announce('Throw cancelled because the viewport changed. No ring was used.');}syncDeviceLayout();});
+touchPointer.addEventListener('change',syncDeviceLayout);
+window.addEventListener('storage',e=>{if(e.key===progressKey&&!busy&&!store.pending){try{store.query();repaint();if(modal)renderModal();toast('Progress updated from another tab.');}catch{success='Progress could not be read from another tab.';openModal('save-error');}}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){syncGamePause();cancelGesture();pageWasHidden=true;vendorFeedback.dismiss();void audio?.suspend();}else{syncDeviceLayout();const day=new Date().toISOString().slice(0,10);if(day!==currentDay){currentDay=day;repaint();if(modal==='daily')renderModal();}if(pageWasHidden&&isGame()&&isExpired(state().round,Date.now()))openModal('expired');pageWasHidden=false;}});
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)document.body.classList.remove('game-expanded');});
+window.addEventListener('pagehide',()=>{dragging=null;vendorFeedback.dispose();unsubscribeEngine();engine.dispose();});
+try{const saved=localStorage.getItem('folkplay.analytics-choice');if(saved==='accepted'||saved==='rejected')analytics.setConsent(saved);}catch{/* Default remains unset and no tracker loads. */}
+document.addEventListener('input',e=>{const el=e.target as HTMLInputElement;if(el.id==='ring-size')resizeMagicRing(Number(el.value));if(el.id==='throw-power'){if(inputBlocked()||state().round?.pendingShot||dialog.open)return;aim={...aim,power:Number(el.value)/100};refreshAim();}});
+const hadActive=state().round?.status==='active';
+ringScale=state().round?.pendingThrow?.ringScale??state().round?.ringScale??1;
+repaint();
+if(store.status==='corrupt'){success=store.message;openModal('save-error');dialog.querySelector('.panel-body')?.insertAdjacentHTML('beforeend',button('Choose recovery','recover-prompt'));}
+else if(isGame()&&hadActive){if(isExpired(state().round,Date.now()))openModal('expired');else if(state().round?.pendingShot)openModal('resume');else announce('Your saved round is ready. Continue playing.');}
+function renderPhysicsLab():void{if(document.getElementById('physics-test-lab'))return;const lab=document.createElement('section');lab.id='physics-test-lab';lab.className='test-lab';lab.innerHTML='<h2>Real game diagnostics</h2><p>Isolated local test progress. No manual hit injection. Frame metrics describe this browser only.</p>'+button('Simulate graphics interruption','debug:loss')+button('Restore graphics','debug:restore')+'<pre id="engine-diagnostics">Waiting for actual renderer metrics…</pre>';site.append(lab);}
+if(physicsLab)setInterval(()=>{const el=document.getElementById('engine-diagnostics'),raw=document.getElementById('webgl-host')?.dataset.diagnostics;if(el&&raw)el.textContent=JSON.stringify(JSON.parse(raw),null,2);},1000);
+
+if(localTestCredits&&store.status==='ready'&&!state().previewCreditGranted)void transact({type:'preview-credit',initial:true},()=>toast('5,000 test coins added. Local playtest only.'));

@@ -1,0 +1,25 @@
+{
+  "id": "plum-fan",
+  "tier": "front",
+  "source": "Local TripoSR with existing MIT weights",
+  "input": "assets/model-inputs/v3/plum-fan.png",
+  "triangles": 2000,
+  "vertices": 1692,
+  "glbBytes": 96804,
+  "textureSize": 256,
+  "estimatedTextureMipBytes": 349525,
+  "bounds": [
+    [
+      -0.18424941398077455,
+      0.0,
+      -0.07300688245123978
+    ],
+    [
+      0.18424941398077455,
+      0.35,
+      0.07300688245123978
+    ]
+  ],
+  "elapsedSeconds": 2.7,
+  "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+}

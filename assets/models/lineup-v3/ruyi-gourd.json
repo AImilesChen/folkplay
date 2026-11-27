@@ -1,0 +1,25 @@
+{
+  "id": "ruyi-gourd",
+  "tier": "middle",
+  "source": "Local TripoSR with existing MIT weights",
+  "input": "assets/model-inputs/v3/ruyi-gourd.png",
+  "triangles": 4000,
+  "vertices": 3249,
+  "glbBytes": 205464,
+  "textureSize": 512,
+  "estimatedTextureMipBytes": 1398101,
+  "bounds": [
+    [
+      -0.13166584581069307,
+      0.0,
+      -0.11769943577028606
+    ],
+    [
+      0.13166584581069307,
+      0.35,
+      0.11769943577028606
+    ]
+  ],
+  "elapsedSeconds": 3.69,
+  "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+}

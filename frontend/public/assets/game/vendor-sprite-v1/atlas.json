@@ -1,0 +1,205 @@
+{
+  "columns": 4,
+  "rows": 3,
+  "frames": 12,
+  "cellWidth": 256,
+  "cellHeight": 384,
+  "feetY": 368,
+  "bodyHeight": 352,
+  "commonScale": 1.2753623188405796,
+  "preparation": "Crop, uniform resize and foot alignment only. Native generated alpha preserved.",
+  "records": [
+    {
+      "frame": 0,
+      "sourceBounds": [
+        149,
+        8,
+        299,
+        284
+      ],
+      "footPivot": 224.0,
+      "packedBounds": [
+        32,
+        16,
+        223,
+        368
+      ]
+    },
+    {
+      "frame": 1,
+      "sourceBounds": [
+        143,
+        9,
+        300,
+        284
+      ],
+      "footPivot": 225.0,
+      "packedBounds": [
+        23,
+        17,
+        223,
+        368
+      ]
+    },
+    {
+      "frame": 2,
+      "sourceBounds": [
+        140,
+        8,
+        300,
+        284
+      ],
+      "footPivot": 225.5,
+      "packedBounds": [
+        19,
+        16,
+        223,
+        368
+      ]
+    },
+    {
+      "frame": 3,
+      "sourceBounds": [
+        146,
+        8,
+        301,
+        284
+      ],
+      "footPivot": 226.0,
+      "packedBounds": [
+        26,
+        16,
+        224,
+        368
+      ]
+    },
+    {
+      "frame": 4,
+      "sourceBounds": [
+        150,
+        10,
+        299,
+        285
+      ],
+      "footPivot": 224.5,
+      "packedBounds": [
+        33,
+        17,
+        223,
+        368
+      ]
+    },
+    {
+      "frame": 5,
+      "sourceBounds": [
+        150,
+        10,
+        300,
+        285
+      ],
+      "footPivot": 225.0,
+      "packedBounds": [
+        32,
+        17,
+        223,
+        368
+      ]
+    },
+    {
+      "frame": 6,
+      "sourceBounds": [
+        141,
+        10,
+        300,
+        285
+      ],
+      "footPivot": 225.5,
+      "packedBounds": [
+        20,
+        17,
+        223,
+        368
+      ]
+    },
+    {
+      "frame": 7,
+      "sourceBounds": [
+        151,
+        10,
+        301,
+        285
+      ],
+      "footPivot": 226.0,
+      "packedBounds": [
+        32,
+        17,
+        223,
+        368
+      ]
+    },
+    {
+      "frame": 8,
+      "sourceBounds": [
+        147,
+        10,
+        299,
+        285
+      ],
+      "footPivot": 224.5,
+      "packedBounds": [
+        29,
+        17,
+        223,
+        368
+      ]
+    },
+    {
+      "frame": 9,
+      "sourceBounds": [
+        149,
+        10,
+        300,
+        285
+      ],
+      "footPivot": 225.0,
+      "packedBounds": [
+        31,
+        17,
+        224,
+        368
+      ]
+    },
+    {
+      "frame": 10,
+      "sourceBounds": [
+        141,
+        10,
+        300,
+        285
+      ],
+      "footPivot": 225.5,
+      "packedBounds": [
+        20,
+        17,
+        223,
+        368
+      ]
+    },
+    {
+      "frame": 11,
+      "sourceBounds": [
+        150,
+        10,
+        301,
+        285
+      ],
+      "footPivot": 226.0,
+      "packedBounds": [
+        31,
+        17,
+        224,
+        368
+      ]
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+node_modules/
+.compiled/
+dist/
+dist-release/
+dist-production/
+evidence/
+.wrangler/
+.env*
+.dev.vars*
+*.log

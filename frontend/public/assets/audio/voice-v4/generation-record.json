@@ -1,0 +1,259 @@
+{
+  "model": "Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+  "mode": "Local original character voice; no uploaded reference voice",
+  "persona": "四十多岁的东北夜市摊主，男性，沈阳口音，声音中低、有一点沙哑和烟火气。像跟摊前的人自然唠嗑，松弛、热乎、带点嘴贫的笑意。东北口语发音和自然儿化，短句，气口自然，语尾轻轻收住。不是播音腔，不朗诵，不喊口号，不把每个字都绷紧。保持同一位成年男性角色的音色。",
+  "license": "Apache-2.0 model; official weight SHA256 in tool provenance",
+  "runtimeApi": false,
+  "records": [
+    {
+      "id": "welcome-1",
+      "event": "welcome",
+      "text": "来，玩两把。相中哪个了？",
+      "subtitle": "Come on over. Which one do you like?",
+      "sampleRate": 24000,
+      "seconds": 3.52,
+      "elapsedSeconds": 11.84,
+      "bytes": 169004
+    },
+    {
+      "id": "catch-1",
+      "event": "catch",
+      "text": "中了！这把准。",
+      "subtitle": "Got it! Lovely aim.",
+      "sampleRate": 24000,
+      "seconds": 2.56,
+      "elapsedSeconds": 6.62,
+      "bytes": 122924
+    },
+    {
+      "id": "head-1",
+      "event": "head",
+      "text": "哎？你咋冲我来了？",
+      "subtitle": "Hey? Why are you aiming at me?",
+      "sampleRate": 24000,
+      "seconds": 4.0,
+      "elapsedSeconds": 9.95,
+      "bytes": 192044
+    },
+    {
+      "id": "welcome-2",
+      "event": "welcome",
+      "text": "瞅瞅，喜欢哪个套哪个。",
+      "subtitle": "Take a look. Pick your favourite.",
+      "sampleRate": 24000,
+      "seconds": 3.76,
+      "elapsedSeconds": 18.23,
+      "bytes": 180524
+    },
+    {
+      "id": "throw-1",
+      "event": "throw",
+      "text": "别着急，稳当点儿。",
+      "subtitle": "Take your time. Nice and steady.",
+      "sampleRate": 24000,
+      "seconds": 3.28,
+      "elapsedSeconds": 8.56,
+      "bytes": 157484
+    },
+    {
+      "id": "miss-1",
+      "event": "miss",
+      "text": "差一丁点儿，再来。",
+      "subtitle": "Just a little short of a catch. Try again.",
+      "sampleRate": 24000,
+      "seconds": 2.88,
+      "elapsedSeconds": 7.92,
+      "bytes": 138284
+    },
+    {
+      "id": "miss-2",
+      "event": "miss",
+      "text": "哎呀，擦边儿过去了。",
+      "subtitle": "Ah, it just slipped past.",
+      "sampleRate": 24000,
+      "seconds": 4.72,
+      "elapsedSeconds": 12.8,
+      "bytes": 226604
+    },
+    {
+      "id": "miss-3",
+      "event": "miss",
+      "text": "没事儿，手感这不就来了嘛。",
+      "subtitle": "No worries. You are finding your touch.",
+      "sampleRate": 24000,
+      "seconds": 3.28,
+      "elapsedSeconds": 8.59,
+      "bytes": 157484
+    },
+    {
+      "id": "miss-short-1",
+      "event": "miss-short",
+      "text": "劲儿小了，再送一点。",
+      "subtitle": "A little more strength next time.",
+      "sampleRate": 24000,
+      "seconds": 2.64,
+      "elapsedSeconds": 6.75,
+      "bytes": 126764
+    },
+    {
+      "id": "miss-short-2",
+      "event": "miss-short",
+      "text": "再往前送送，就差这一下。",
+      "subtitle": "Send it a little further. Nearly there.",
+      "sampleRate": 24000,
+      "seconds": 3.28,
+      "elapsedSeconds": 8.36,
+      "bytes": 157484
+    },
+    {
+      "id": "miss-long-1",
+      "event": "miss-long",
+      "text": "过了过了，收着点儿。",
+      "subtitle": "That went a bit far. Ease up a little.",
+      "sampleRate": 24000,
+      "seconds": 2.72,
+      "elapsedSeconds": 7.23,
+      "bytes": 130604
+    },
+    {
+      "id": "miss-long-2",
+      "event": "miss-long",
+      "text": "这劲儿使大了，轻点儿。",
+      "subtitle": "A little too strong. Try a gentler throw.",
+      "sampleRate": 24000,
+      "seconds": 2.96,
+      "elapsedSeconds": 9.24,
+      "bytes": 142124
+    },
+    {
+      "id": "miss-wide-1",
+      "event": "miss-wide",
+      "text": "往中间拢拢。",
+      "subtitle": "Bring your aim a little closer to the middle.",
+      "sampleRate": 24000,
+      "seconds": 4.4,
+      "elapsedSeconds": 11.12,
+      "bytes": 211244
+    },
+    {
+      "id": "miss-wide-2",
+      "event": "miss-wide",
+      "text": "偏啦，往回找找。",
+      "subtitle": "A little wide. Bring it back in.",
+      "sampleRate": 24000,
+      "seconds": 3.28,
+      "elapsedSeconds": 8.53,
+      "bytes": 157484
+    },
+    {
+      "id": "catch-2",
+      "event": "catch",
+      "text": "行啊，有两下子。",
+      "subtitle": "Nice. You have got a knack for this.",
+      "sampleRate": 24000,
+      "seconds": 2.96,
+      "elapsedSeconds": 7.88,
+      "bytes": 142124
+    },
+    {
+      "id": "catch-3",
+      "event": "catch",
+      "text": "哎，这就对了。",
+      "subtitle": "There you go. That is the way.",
+      "sampleRate": 24000,
+      "seconds": 2.48,
+      "elapsedSeconds": 6.73,
+      "bytes": 119084
+    },
+    {
+      "id": "new-collection-1",
+      "event": "new-collection",
+      "text": "相中这个啦？归你了。",
+      "subtitle": "Like that one? It is in your virtual collection now.",
+      "sampleRate": 24000,
+      "seconds": 3.6,
+      "elapsedSeconds": 9.5,
+      "bytes": 172844
+    },
+    {
+      "id": "new-collection-2",
+      "event": "new-collection",
+      "text": "这个带走，给你记上。",
+      "subtitle": "That one is yours. Added to your collection.",
+      "sampleRate": 24000,
+      "seconds": 3.12,
+      "elapsedSeconds": 9.33,
+      "bytes": 149804
+    },
+    {
+      "id": "rare-catch-1",
+      "event": "rare-catch",
+      "text": "嚯，后排这个都让你套着了。",
+      "subtitle": "Wow. You even caught one from the back.",
+      "sampleRate": 24000,
+      "seconds": 3.6,
+      "elapsedSeconds": 9.05,
+      "bytes": 172844
+    },
+    {
+      "id": "rare-catch-2",
+      "event": "rare-catch",
+      "text": "眼光挺高啊，专挑好的。",
+      "subtitle": "You have got an eye for the special ones.",
+      "sampleRate": 24000,
+      "seconds": 5.12,
+      "elapsedSeconds": 12.75,
+      "bytes": 245804
+    },
+    {
+      "id": "head-2",
+      "event": "head",
+      "text": "让你套玩偶，没让你套我啊。",
+      "subtitle": "The prizes are over there. I was not one of them!",
+      "sampleRate": 24000,
+      "seconds": 3.12,
+      "elapsedSeconds": 7.84,
+      "bytes": 149804
+    },
+    {
+      "id": "repeat-head-1",
+      "event": "repeat-head",
+      "text": "又来？我这帽子招你惹你了？",
+      "subtitle": "Again? What has my hat ever done to you?",
+      "sampleRate": 24000,
+      "seconds": 4.88,
+      "elapsedSeconds": 12.06,
+      "bytes": 234284
+    },
+    {
+      "id": "repeat-head-2",
+      "event": "repeat-head",
+      "text": "奖品在那边儿，往哪儿瞅呢。",
+      "subtitle": "The prizes are over there. Eyes on the table!",
+      "sampleRate": 24000,
+      "seconds": 4.24,
+      "elapsedSeconds": 11.23,
+      "bytes": 203564
+    },
+    {
+      "id": "crown-1",
+      "event": "crown",
+      "text": "行，这摊儿归你了。",
+      "subtitle": "All right. You are the boss of this stall now.",
+      "sampleRate": 24000,
+      "seconds": 3.76,
+      "elapsedSeconds": 9.56,
+      "bytes": 180524
+    },
+    {
+      "id": "crown-2",
+      "event": "crown",
+      "text": "你这是给我整皇冠呢？",
+      "subtitle": "Are you making me a crown?",
+      "sampleRate": 24000,
+      "seconds": 2.88,
+      "elapsedSeconds": 8.55,
+      "bytes": 138284
+    }
+  ]
+}

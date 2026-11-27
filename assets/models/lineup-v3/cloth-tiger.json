@@ -1,0 +1,25 @@
+{
+  "id": "cloth-tiger",
+  "tier": "middle",
+  "source": "Local TripoSR with existing MIT weights",
+  "input": "assets/model-inputs/v3/cloth-tiger.png",
+  "triangles": 4000,
+  "vertices": 3194,
+  "glbBytes": 206964,
+  "textureSize": 512,
+  "estimatedTextureMipBytes": 1398101,
+  "bounds": [
+    [
+      -0.2347898296057577,
+      0.0,
+      -0.180931287573467
+    ],
+    [
+      0.2347898296057577,
+      0.35,
+      0.180931287573467
+    ]
+  ],
+  "elapsedSeconds": 3.67,
+  "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+}

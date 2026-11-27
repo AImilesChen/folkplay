@@ -1,0 +1,25 @@
+{
+  "id": "lotus-frog",
+  "tier": "middle",
+  "source": "Local TripoSR with existing MIT weights",
+  "input": "assets/model-inputs/v3/lotus-frog.png",
+  "triangles": 4000,
+  "vertices": 3029,
+  "glbBytes": 192200,
+  "textureSize": 512,
+  "estimatedTextureMipBytes": 1398101,
+  "bounds": [
+    [
+      -0.2072228187597851,
+      0.0,
+      -0.17446423900886504
+    ],
+    [
+      0.2072228187597851,
+      0.35,
+      0.17446423900886504
+    ]
+  ],
+  "elapsedSeconds": 3.84,
+  "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+}

@@ -1,0 +1,25 @@
+{
+  "id": "zongzi-spirit",
+  "tier": "middle",
+  "source": "Local TripoSR with existing MIT weights",
+  "input": "assets/model-inputs/v3/zongzi-spirit.png",
+  "triangles": 4000,
+  "vertices": 3165,
+  "glbBytes": 200892,
+  "textureSize": 512,
+  "estimatedTextureMipBytes": 1398101,
+  "bounds": [
+    [
+      -0.17352906587613415,
+      0.0,
+      -0.1267784476746745
+    ],
+    [
+      0.17352906587613415,
+      0.35,
+      0.1267784476746745
+    ]
+  ],
+  "elapsedSeconds": 3.86,
+  "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+}

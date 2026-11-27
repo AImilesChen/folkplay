@@ -1,0 +1,25 @@
+{
+  "id": "money-toad",
+  "tier": "back",
+  "source": "Local TripoSR with existing MIT weights",
+  "input": "assets/model-inputs/v3/money-toad.png",
+  "triangles": 6000,
+  "vertices": 5550,
+  "glbBytes": 313748,
+  "textureSize": 512,
+  "estimatedTextureMipBytes": 1398101,
+  "bounds": [
+    [
+      -0.26170766045649974,
+      0.0,
+      -0.2068499206271644
+    ],
+    [
+      0.26170766045649974,
+      0.35,
+      0.2068499206271644
+    ]
+  ],
+  "elapsedSeconds": 4.16,
+  "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+}

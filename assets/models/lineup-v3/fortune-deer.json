@@ -1,0 +1,25 @@
+{
+  "id": "fortune-deer",
+  "tier": "middle",
+  "source": "Local TripoSR with existing MIT weights",
+  "input": "assets/model-inputs/v3/fortune-deer.png",
+  "triangles": 4000,
+  "vertices": 3128,
+  "glbBytes": 193524,
+  "textureSize": 512,
+  "estimatedTextureMipBytes": 1398101,
+  "bounds": [
+    [
+      -0.1612855261463414,
+      0.0,
+      -0.09781461692694793
+    ],
+    [
+      0.1612855261463414,
+      0.35,
+      0.09781461692694793
+    ]
+  ],
+  "elapsedSeconds": 3.7,
+  "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+}

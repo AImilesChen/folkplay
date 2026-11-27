@@ -1,0 +1,20 @@
+# Private local work, credentials and generated outputs
+.asset-tools/
+.cache/
+node_modules/
+**/node_modules/
+**/.compiled/
+**/dist/
+**/dist-release/
+**/dist-production/
+**/evidence/
+**/.wrangler/
+**/.env
+**/.env.*
+**/.dev.vars*
+**/*.log
+/tmp/
+/asset-lab/
+/.agents/
+/.codex/
+/.aws/

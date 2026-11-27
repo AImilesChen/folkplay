@@ -1,0 +1,25 @@
+{
+  "id": "tiger-shoe",
+  "tier": "front",
+  "source": "Local TripoSR with existing MIT weights",
+  "input": "assets/model-inputs/v3/tiger-shoe.png",
+  "triangles": 2000,
+  "vertices": 1454,
+  "glbBytes": 87584,
+  "textureSize": 256,
+  "estimatedTextureMipBytes": 349525,
+  "bounds": [
+    [
+      -0.22570332423094286,
+      0.0,
+      -0.20367376578459934
+    ],
+    [
+      0.22570332423094286,
+      0.35,
+      0.20367376578459934
+    ]
+  ],
+  "elapsedSeconds": 2.74,
+  "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+}

@@ -1,0 +1,25 @@
+{
+  "id": "festival-rattle",
+  "tier": "front",
+  "source": "Local TripoSR with existing MIT weights",
+  "input": "assets/model-inputs/v3/festival-rattle.png",
+  "triangles": 2000,
+  "vertices": 1517,
+  "glbBytes": 90364,
+  "textureSize": 256,
+  "estimatedTextureMipBytes": 349525,
+  "bounds": [
+    [
+      -0.13543880139440495,
+      0.0,
+      -0.1096170550785896
+    ],
+    [
+      0.13543880139440495,
+      0.35,
+      0.1096170550785896
+    ]
+  ],
+  "elapsedSeconds": 2.66,
+  "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+}

@@ -1,0 +1,25 @@
+{
+  "id": "vendor",
+  "tier": "vendor",
+  "source": "Local TripoSR with existing MIT weights",
+  "input": "assets/model-inputs/v3/vendor.png",
+  "triangles": 8000,
+  "vertices": 5834,
+  "glbBytes": 419776,
+  "textureSize": 1024,
+  "estimatedTextureMipBytes": 5592405,
+  "bounds": [
+    [
+      -0.3688153975717494,
+      0.0,
+      -0.22280754521089632
+    ],
+    [
+      0.3688153975717494,
+      1.5,
+      0.22280754521089632
+    ]
+  ],
+  "elapsedSeconds": 5.52,
+  "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+}

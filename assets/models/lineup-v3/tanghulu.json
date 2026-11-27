@@ -1,0 +1,25 @@
+{
+  "id": "tanghulu",
+  "tier": "front",
+  "source": "Local TripoSR with existing MIT weights",
+  "input": "assets/model-inputs/v3/tanghulu.png",
+  "triangles": 2000,
+  "vertices": 1657,
+  "glbBytes": 96804,
+  "textureSize": 256,
+  "estimatedTextureMipBytes": 349525,
+  "bounds": [
+    [
+      -0.13612058205567715,
+      0.0,
+      -0.08559591364116767
+    ],
+    [
+      0.13612058205567715,
+      0.35,
+      0.08559591364116767
+    ]
+  ],
+  "elapsedSeconds": 2.78,
+  "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+}

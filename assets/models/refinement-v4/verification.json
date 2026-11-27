@@ -1,0 +1,233 @@
+{
+  "scope": "Exactly one middle-tier and one high-tier product, with game integration",
+  "recordedAt": "2026-11-25T08:09:38.013186+00:00",
+  "models": [
+    {
+      "id": "bamboo-panda",
+      "source": "Local TripoSR single-subject reconstruction, cleaned/smoothed mesh and UV gutter repair",
+      "input": "assets/model-inputs/refinement-v4/bamboo-panda.png",
+      "backInput": "assets/model-inputs/refinement-v4/bamboo-panda-back.png",
+      "triangles": 8000,
+      "vertices": 5773,
+      "textureSize": 1024,
+      "bytes": 419904,
+      "sha256": "23c22d801e8c196e2aeb645bec851f1e29c6b9afa146d69d55bb2daeff8fd6f6",
+      "bounds": [
+        [
+          -0.1412479771596358,
+          0.0,
+          -0.12100637832168505
+        ],
+        [
+          0.1412479771596358,
+          0.35,
+          0.12100637832168505
+        ]
+      ],
+      "depthWidthRatio": 0.8566945931192057,
+      "geometry": {
+        "removedSmallComponents": 0,
+        "sourceComponents": 1,
+        "depthFactor": 1,
+        "outwardWindingRepaired": true,
+        "signedVolume": 0.1728756160034256
+      },
+      "projection": [
+        {
+          "sign": 1,
+          "axis": 0,
+          "coveredTexels": 187352,
+          "validTexels": 560888,
+          "meanConfidence": 0.26497435569763184
+        },
+        {
+          "sign": -1,
+          "axis": 0,
+          "coveredTexels": 168460,
+          "validTexels": 560888,
+          "meanConfidence": 0.23735375702381134
+        },
+        {
+          "sign": 1,
+          "axis": 1,
+          "coveredTexels": 39866,
+          "validTexels": 560888,
+          "meanConfidence": 0.052288975566625595
+        }
+      ],
+      "seconds": 11.81
+    },
+    {
+      "id": "brocade-lion",
+      "source": "Local TripoSR single-subject reconstruction, cleaned/smoothed mesh and UV gutter repair",
+      "input": "assets/model-inputs/refinement-v4/brocade-lion.png",
+      "backInput": "assets/model-inputs/refinement-v4/brocade-lion-back.png",
+      "triangles": 14000,
+      "vertices": 10801,
+      "textureSize": 1024,
+      "bytes": 709300,
+      "sha256": "1cb3d920bf159e5f0102a2705e23dcdf949b597880f61f06281a3f03cd94839e",
+      "bounds": [
+        [
+          -0.1791285974318524,
+          0.0,
+          -0.14005763631486126
+        ],
+        [
+          0.1791285974318524,
+          0.35,
+          0.14005763631486126
+        ]
+      ],
+      "depthWidthRatio": 0.7818831740037753,
+      "geometry": {
+        "removedSmallComponents": 29,
+        "sourceComponents": 30,
+        "depthFactor": 1,
+        "outwardWindingRepaired": true,
+        "signedVolume": 0.16264972995409094
+      },
+      "projection": [
+        {
+          "sign": 1,
+          "axis": 0,
+          "coveredTexels": 150617,
+          "validTexels": 501098,
+          "meanConfidence": 0.23371727764606476
+        },
+        {
+          "sign": -1,
+          "axis": 0,
+          "coveredTexels": 143166,
+          "validTexels": 501098,
+          "meanConfidence": 0.22102908790111542
+        },
+        {
+          "sign": 1,
+          "axis": 1,
+          "coveredTexels": 41053,
+          "validTexels": 501098,
+          "meanConfidence": 0.06479543447494507
+        }
+      ],
+      "seconds": 7.33
+    }
+  ],
+  "testsPassed": 116,
+  "httpRoutesPassed": 10,
+  "fullWorldLaunchTargets": 31,
+  "physicalPhoneVerified": false,
+  "deploymentPerformed": false,
+  "inputs": [
+    {
+      "file": "assets/model-inputs/refinement-v4/bamboo-panda-back.png",
+      "sha256": "07de7ffc745ed55a6f85fe67f8248df3894363e60f18455314d7a9459382f947"
+    },
+    {
+      "file": "assets/model-inputs/refinement-v4/bamboo-panda-side.png",
+      "sha256": "01342ac031a0f5cf4f7e472795331c8e56d4205611e3b688e86802213de964e6"
+    },
+    {
+      "file": "assets/model-inputs/refinement-v4/bamboo-panda.png",
+      "sha256": "5b22c380484de2a825f408c8bcb2a7eed5ee8cb95fdb6e98641adcc7b7e7b147"
+    },
+    {
+      "file": "assets/model-inputs/refinement-v4/brocade-lion-back.png",
+      "sha256": "36a89fa2030d2511131b96292cecd285eb8edf0f32211686a8dac7ae16094684"
+    },
+    {
+      "file": "assets/model-inputs/refinement-v4/brocade-lion-side.png",
+      "sha256": "32a080aab8be18f7cd6210a2dab6b60c3e7f4c4d1fb5f941110123af5ed5cfdf"
+    },
+    {
+      "file": "assets/model-inputs/refinement-v4/brocade-lion.png",
+      "sha256": "4df2307707dedb7dae841d5e1e8143bb8c50fee51d6d3981ea530deecd1d6d91"
+    },
+    {
+      "file": "assets/model-inputs/refinement-v4/generation-prompts.json",
+      "sha256": "1fff43302098f645e749f3614e1e410da8f40b0acba7aedd86d4db90c79189cc"
+    }
+  ],
+  "evidence": [
+    {
+      "file": "frontend/evidence/refinement-v4/tests.log",
+      "sha256": "236d2a3a517fc6239de05015c05876be45f431fc532bbd8ffc608c98a2d6df5c"
+    },
+    {
+      "file": "frontend/evidence/http-checks.json",
+      "sha256": "3078354965186cccfd23c6807acaf70487a08af0057d7ef00b68d769b421b2db"
+    },
+    {
+      "file": "frontend/evidence/physics-v4-regression.json",
+      "sha256": "4e3baf2c910b8d18dbd044537012cbcb81ac6b991681b8795a46c854c396d6c2"
+    },
+    {
+      "file": "frontend/evidence/refinement-v4/browser-layouts.json",
+      "sha256": "fb67a57306aa652e2a16ec4c170a39cda28c5f1ee93acec6128665d5dd7cc804"
+    },
+    {
+      "file": "asset-lab/qa/refinement-v4/before-after.png",
+      "sha256": "8b1d848bf921e2dcdb66407eca57a1d9b4ddee4701a2f2559107f0ff568d62c0"
+    },
+    {
+      "file": "frontend/evidence/refinement-v4/stall-desktop.jpg",
+      "sha256": "cc5c829acabda503b803038773bd5a615e95a86c127494dfef326ce59c91f520"
+    },
+    {
+      "file": "frontend/evidence/refinement-v4/stall-landscape.jpg",
+      "sha256": "a8324cb2c22e4c9f0029a8ddaa7bc1453c7f9bc7966bbf6fd456f9e14a40b31b"
+    },
+    {
+      "file": "frontend/evidence/refinement-v4/stall-portrait.jpg",
+      "sha256": "aeb4a7eede6542037573feca399e2563bb3b0b7ae0fe9054f58d6ac6eb0d5a64"
+    },
+    {
+      "file": "frontend/evidence/refinement-v4/browser-catch.json",
+      "sha256": "124b28d1c7eccf94119b318ad930c23a11af116fb65c318fe672cd06a0b0d403"
+    },
+    {
+      "file": "frontend/evidence/refinement-v4/panda-catch.jpg",
+      "sha256": "f3c7a6e1521fc65b75b9fe2f6cac0f6a5b5b9b2317df50768bb5511776986c6b"
+    }
+  ],
+  "preservedV3ResourceFiles": 33,
+  "buildManifestSHA256": "f59e09ef38884a1806db15119d50bd878e3507bd16001b871e7cad13d0f863da",
+  "sources": [
+    {
+      "file": "asset-lab/refine-two-products-v4.py",
+      "sha256": "0bc63f54f88768d1a7c096e7ed5acfa7e860f4e5456fb8695fe0d090f276c8a7"
+    },
+    {
+      "file": "asset-lab/reference-projection-v4.py",
+      "sha256": "334efe163315ee24ef802e77733289a30bf421528f065d2de03717fe769c4753"
+    },
+    {
+      "file": "frontend/scripts/prepare-lineup-assets.mjs",
+      "sha256": "66e1094c8d909d6fc0b98d467898fae5a2d2111e3a79e243a2069a00b4503793"
+    },
+    {
+      "file": "frontend/model-refinements.json",
+      "sha256": "0e00f90bc08c05e8fe47577f71cc2d5b91cd54c7c54a36ae4721e15c2195e067"
+    },
+    {
+      "file": "frontend/src/game/types.ts",
+      "sha256": "540c3d545449fd0edef6428a6b86056f36b817faa8d2d4a1aaf199e18d7bdfb7"
+    },
+    {
+      "file": "frontend/src/game/three-engine.ts",
+      "sha256": "c5678e866657f5b8d530b004e8e141ae0b1e224472c3601c590bd927ac0ce691"
+    },
+    {
+      "file": "frontend/src/model.ts",
+      "sha256": "692980986d5413431d086c2ce681a04fdffe197eea42c2d9f96d2b98a06639ce"
+    },
+    {
+      "file": "frontend/src/app.ts",
+      "sha256": "4d07969c1dcc59570d921f00703b613381099e1bf7641bd095bcfbbafa4a67de"
+    },
+    {
+      "file": "frontend/tests/lineup-v4.test.mjs",
+      "sha256": "85709ea9bb43a11dcaebaace2ecc68ba41862bab5968b60366b9f9d49beb429f"
+    }
+  ]
+}

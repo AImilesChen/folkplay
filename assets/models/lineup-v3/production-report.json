@@ -1,0 +1,777 @@
+[
+  {
+    "id": "gold-ingot",
+    "tier": "front",
+    "source": "Local TripoSR with existing MIT weights",
+    "input": "assets/model-inputs/v3/gold-ingot.png",
+    "triangles": 2000,
+    "vertices": 1218,
+    "glbBytes": 72568,
+    "textureSize": 256,
+    "estimatedTextureMipBytes": 349525,
+    "bounds": [
+      [
+        -0.2530927134114384,
+        0.0,
+        -0.20498746203839666
+      ],
+      [
+        0.2530927134114384,
+        0.35000000000000003,
+        0.20498746203839666
+      ]
+    ],
+    "elapsedSeconds": 8.08,
+    "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+  },
+  {
+    "id": "market-lantern",
+    "tier": "front",
+    "source": "Local TripoSR with existing MIT weights",
+    "input": "assets/model-inputs/v3/market-lantern.png",
+    "triangles": 2000,
+    "vertices": 1529,
+    "glbBytes": 92576,
+    "textureSize": 256,
+    "estimatedTextureMipBytes": 349525,
+    "bounds": [
+      [
+        -0.1592266018026166,
+        0.0,
+        -0.15787545857915186
+      ],
+      [
+        0.1592266018026166,
+        0.35,
+        0.15787545857915186
+      ]
+    ],
+    "elapsedSeconds": 2.81,
+    "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+  },
+  {
+    "id": "festival-rattle",
+    "tier": "front",
+    "source": "Local TripoSR with existing MIT weights",
+    "input": "assets/model-inputs/v3/festival-rattle.png",
+    "triangles": 2000,
+    "vertices": 1517,
+    "glbBytes": 90364,
+    "textureSize": 256,
+    "estimatedTextureMipBytes": 349525,
+    "bounds": [
+      [
+        -0.13543880139440495,
+        0.0,
+        -0.1096170550785896
+      ],
+      [
+        0.13543880139440495,
+        0.35,
+        0.1096170550785896
+      ]
+    ],
+    "elapsedSeconds": 2.66,
+    "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+  },
+  {
+    "id": "tiger-shoe",
+    "tier": "front",
+    "source": "Local TripoSR with existing MIT weights",
+    "input": "assets/model-inputs/v3/tiger-shoe.png",
+    "triangles": 2000,
+    "vertices": 1454,
+    "glbBytes": 87584,
+    "textureSize": 256,
+    "estimatedTextureMipBytes": 349525,
+    "bounds": [
+      [
+        -0.22570332423094286,
+        0.0,
+        -0.20367376578459934
+      ],
+      [
+        0.22570332423094286,
+        0.35,
+        0.20367376578459934
+      ]
+    ],
+    "elapsedSeconds": 2.74,
+    "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+  },
+  {
+    "id": "tanghulu",
+    "tier": "front",
+    "source": "Local TripoSR with existing MIT weights",
+    "input": "assets/model-inputs/v3/tanghulu.png",
+    "triangles": 2000,
+    "vertices": 1657,
+    "glbBytes": 96804,
+    "textureSize": 256,
+    "estimatedTextureMipBytes": 349525,
+    "bounds": [
+      [
+        -0.13612058205567715,
+        0.0,
+        -0.08559591364116767
+      ],
+      [
+        0.13612058205567715,
+        0.35,
+        0.08559591364116767
+      ]
+    ],
+    "elapsedSeconds": 2.78,
+    "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+  },
+  {
+    "id": "fortune-dumpling",
+    "tier": "front",
+    "source": "Local TripoSR with existing MIT weights",
+    "input": "assets/model-inputs/v3/fortune-dumpling.png",
+    "triangles": 2000,
+    "vertices": 1335,
+    "glbBytes": 78796,
+    "textureSize": 256,
+    "estimatedTextureMipBytes": 349525,
+    "bounds": [
+      [
+        -0.17070350788221522,
+        0.0,
+        -0.12917767777806055
+      ],
+      [
+        0.17070350788221522,
+        0.35,
+        0.12917767777806055
+      ]
+    ],
+    "elapsedSeconds": 2.73,
+    "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+  },
+  {
+    "id": "lucky-pouch",
+    "tier": "front",
+    "source": "Local TripoSR with existing MIT weights",
+    "input": "assets/model-inputs/v3/lucky-pouch.png",
+    "triangles": 2000,
+    "vertices": 1571,
+    "glbBytes": 96232,
+    "textureSize": 256,
+    "estimatedTextureMipBytes": 349525,
+    "bounds": [
+      [
+        -0.17853845530527082,
+        0.0,
+        -0.15377342896257024
+      ],
+      [
+        0.17853845530527082,
+        0.35,
+        0.15377342896257024
+      ]
+    ],
+    "elapsedSeconds": 2.83,
+    "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+  },
+  {
+    "id": "swallow-kite",
+    "tier": "front",
+    "source": "Local TripoSR with existing MIT weights",
+    "input": "assets/model-inputs/v3/swallow-kite.png",
+    "triangles": 2000,
+    "vertices": 1465,
+    "glbBytes": 87824,
+    "textureSize": 256,
+    "estimatedTextureMipBytes": 349525,
+    "bounds": [
+      [
+        -0.18527489438416217,
+        0.0,
+        -0.07238299500565873
+      ],
+      [
+        0.18527489438416217,
+        0.35,
+        0.07238299500565873
+      ]
+    ],
+    "elapsedSeconds": 2.55,
+    "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+  },
+  {
+    "id": "plum-fan",
+    "tier": "front",
+    "source": "Local TripoSR with existing MIT weights",
+    "input": "assets/model-inputs/v3/plum-fan.png",
+    "triangles": 2000,
+    "vertices": 1692,
+    "glbBytes": 96804,
+    "textureSize": 256,
+    "estimatedTextureMipBytes": 349525,
+    "bounds": [
+      [
+        -0.18424941398077455,
+        0.0,
+        -0.07300688245123978
+      ],
+      [
+        0.18424941398077455,
+        0.35,
+        0.07300688245123978
+      ]
+    ],
+    "elapsedSeconds": 2.7,
+    "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+  },
+  {
+    "id": "flower-bun",
+    "tier": "front",
+    "source": "Local TripoSR with existing MIT weights",
+    "input": "assets/model-inputs/v3/flower-bun.png",
+    "triangles": 2000,
+    "vertices": 1519,
+    "glbBytes": 87488,
+    "textureSize": 256,
+    "estimatedTextureMipBytes": 349525,
+    "bounds": [
+      [
+        -0.19249411701761643,
+        0.0,
+        -0.19632548830666263
+      ],
+      [
+        0.19249411701761643,
+        0.35,
+        0.19632548830666263
+      ]
+    ],
+    "elapsedSeconds": 2.59,
+    "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+  },
+  {
+    "id": "ruyi-persimmon",
+    "tier": "front",
+    "source": "Local TripoSR with existing MIT weights",
+    "input": "assets/model-inputs/v3/ruyi-persimmon.png",
+    "triangles": 2000,
+    "vertices": 1509,
+    "glbBytes": 88080,
+    "textureSize": 256,
+    "estimatedTextureMipBytes": 349525,
+    "bounds": [
+      [
+        -0.19024628536551152,
+        0.0,
+        -0.18794871653245004
+      ],
+      [
+        0.19024628536551152,
+        0.35,
+        0.18794871653245004
+      ]
+    ],
+    "elapsedSeconds": 2.77,
+    "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+  },
+  {
+    "id": "lotus-pod",
+    "tier": "front",
+    "source": "Local TripoSR with existing MIT weights",
+    "input": "assets/model-inputs/v3/lotus-pod.png",
+    "triangles": 2000,
+    "vertices": 1547,
+    "glbBytes": 88420,
+    "textureSize": 256,
+    "estimatedTextureMipBytes": 349525,
+    "bounds": [
+      [
+        -0.17400224066869927,
+        0.0,
+        -0.17520737532702768
+      ],
+      [
+        0.17400224066869927,
+        0.35,
+        0.17520737532702768
+      ]
+    ],
+    "elapsedSeconds": 2.86,
+    "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+  },
+  {
+    "id": "fortune-pig",
+    "tier": "middle",
+    "source": "Local TripoSR with existing MIT weights",
+    "input": "assets/model-inputs/v3/fortune-pig.png",
+    "triangles": 4000,
+    "vertices": 3411,
+    "glbBytes": 206232,
+    "textureSize": 512,
+    "estimatedTextureMipBytes": 1398101,
+    "bounds": [
+      [
+        -0.15828881237509673,
+        0.0,
+        -0.13402969509019994
+      ],
+      [
+        0.15828881237509673,
+        0.35,
+        0.13402969509019994
+      ]
+    ],
+    "elapsedSeconds": 3.97,
+    "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+  },
+  {
+    "id": "bamboo-panda",
+    "tier": "middle",
+    "source": "Local TripoSR with existing MIT weights",
+    "input": "assets/model-inputs/v3/bamboo-panda.png",
+    "triangles": 4000,
+    "vertices": 3963,
+    "glbBytes": 229992,
+    "textureSize": 512,
+    "estimatedTextureMipBytes": 1398101,
+    "bounds": [
+      [
+        -0.17371869624013167,
+        0.0,
+        -0.1304705884516793
+      ],
+      [
+        0.17371869624013167,
+        0.35,
+        0.1304705884516793
+      ]
+    ],
+    "elapsedSeconds": 3.95,
+    "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+  },
+  {
+    "id": "jade-rabbit",
+    "tier": "middle",
+    "source": "Local TripoSR with existing MIT weights",
+    "input": "assets/model-inputs/v3/jade-rabbit.png",
+    "triangles": 4000,
+    "vertices": 3335,
+    "glbBytes": 199724,
+    "textureSize": 512,
+    "estimatedTextureMipBytes": 1398101,
+    "bounds": [
+      [
+        -0.14609319889834488,
+        0.0,
+        -0.11621360202688774
+      ],
+      [
+        0.14609319889834488,
+        0.35,
+        0.11621360202688774
+      ]
+    ],
+    "elapsedSeconds": 3.66,
+    "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+  },
+  {
+    "id": "ruyi-gourd",
+    "tier": "middle",
+    "source": "Local TripoSR with existing MIT weights",
+    "input": "assets/model-inputs/v3/ruyi-gourd.png",
+    "triangles": 4000,
+    "vertices": 3249,
+    "glbBytes": 205464,
+    "textureSize": 512,
+    "estimatedTextureMipBytes": 1398101,
+    "bounds": [
+      [
+        -0.13166584581069307,
+        0.0,
+        -0.11769943577028606
+      ],
+      [
+        0.13166584581069307,
+        0.35,
+        0.11769943577028606
+      ]
+    ],
+    "elapsedSeconds": 3.69,
+    "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+  },
+  {
+    "id": "lotus-frog",
+    "tier": "middle",
+    "source": "Local TripoSR with existing MIT weights",
+    "input": "assets/model-inputs/v3/lotus-frog.png",
+    "triangles": 4000,
+    "vertices": 3029,
+    "glbBytes": 192200,
+    "textureSize": 512,
+    "estimatedTextureMipBytes": 1398101,
+    "bounds": [
+      [
+        -0.2072228187597851,
+        0.0,
+        -0.17446423900886504
+      ],
+      [
+        0.2072228187597851,
+        0.35,
+        0.17446423900886504
+      ]
+    ],
+    "elapsedSeconds": 3.84,
+    "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+  },
+  {
+    "id": "zongzi-spirit",
+    "tier": "middle",
+    "source": "Local TripoSR with existing MIT weights",
+    "input": "assets/model-inputs/v3/zongzi-spirit.png",
+    "triangles": 4000,
+    "vertices": 3165,
+    "glbBytes": 200892,
+    "textureSize": 512,
+    "estimatedTextureMipBytes": 1398101,
+    "bounds": [
+      [
+        -0.17352906587613415,
+        0.0,
+        -0.1267784476746745
+      ],
+      [
+        0.17352906587613415,
+        0.35,
+        0.1267784476746745
+      ]
+    ],
+    "elapsedSeconds": 3.86,
+    "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+  },
+  {
+    "id": "cloth-tiger",
+    "tier": "middle",
+    "source": "Local TripoSR with existing MIT weights",
+    "input": "assets/model-inputs/v3/cloth-tiger.png",
+    "triangles": 4000,
+    "vertices": 3194,
+    "glbBytes": 206964,
+    "textureSize": 512,
+    "estimatedTextureMipBytes": 1398101,
+    "bounds": [
+      [
+        -0.2347898296057577,
+        0.0,
+        -0.180931287573467
+      ],
+      [
+        0.2347898296057577,
+        0.35,
+        0.180931287573467
+      ]
+    ],
+    "elapsedSeconds": 3.67,
+    "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+  },
+  {
+    "id": "fortune-deer",
+    "tier": "middle",
+    "source": "Local TripoSR with existing MIT weights",
+    "input": "assets/model-inputs/v3/fortune-deer.png",
+    "triangles": 4000,
+    "vertices": 3128,
+    "glbBytes": 193524,
+    "textureSize": 512,
+    "estimatedTextureMipBytes": 1398101,
+    "bounds": [
+      [
+        -0.1612855261463414,
+        0.0,
+        -0.09781461692694793
+      ],
+      [
+        0.1612855261463414,
+        0.35,
+        0.09781461692694793
+      ]
+    ],
+    "elapsedSeconds": 3.7,
+    "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+  },
+  {
+    "id": "money-toad",
+    "tier": "back",
+    "source": "Local TripoSR with existing MIT weights",
+    "input": "assets/model-inputs/v3/money-toad.png",
+    "triangles": 6000,
+    "vertices": 5550,
+    "glbBytes": 313748,
+    "textureSize": 512,
+    "estimatedTextureMipBytes": 1398101,
+    "bounds": [
+      [
+        -0.26170766045649974,
+        0.0,
+        -0.2068499206271644
+      ],
+      [
+        0.26170766045649974,
+        0.35,
+        0.2068499206271644
+      ]
+    ],
+    "elapsedSeconds": 4.16,
+    "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+  },
+  {
+    "id": "jade-pixiu",
+    "tier": "back",
+    "source": "Local TripoSR with existing MIT weights",
+    "input": "assets/model-inputs/v3/jade-pixiu.png",
+    "triangles": 6000,
+    "vertices": 5626,
+    "glbBytes": 310052,
+    "textureSize": 512,
+    "estimatedTextureMipBytes": 1398101,
+    "bounds": [
+      [
+        -0.21032031949500907,
+        0.0,
+        -0.1459592128139396
+      ],
+      [
+        0.21032031949500907,
+        0.35,
+        0.1459592128139396
+      ]
+    ],
+    "elapsedSeconds": 4.08,
+    "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+  },
+  {
+    "id": "celadon-qilin",
+    "tier": "back",
+    "source": "Local TripoSR with existing MIT weights",
+    "input": "assets/model-inputs/v3/celadon-qilin.png",
+    "triangles": 6000,
+    "vertices": 5239,
+    "glbBytes": 294348,
+    "textureSize": 512,
+    "estimatedTextureMipBytes": 1398101,
+    "bounds": [
+      [
+        -0.18294987536657215,
+        0.0,
+        -0.1033365520800051
+      ],
+      [
+        0.18294987536657215,
+        0.35,
+        0.1033365520800051
+      ]
+    ],
+    "elapsedSeconds": 4.14,
+    "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+  },
+  {
+    "id": "enamel-luduan",
+    "tier": "back",
+    "source": "Local TripoSR with existing MIT weights",
+    "input": "assets/model-inputs/v3/enamel-luduan.png",
+    "triangles": 6000,
+    "vertices": 4889,
+    "glbBytes": 290236,
+    "textureSize": 512,
+    "estimatedTextureMipBytes": 1398101,
+    "bounds": [
+      [
+        -0.2081587629532299,
+        0.0,
+        -0.13593876163467056
+      ],
+      [
+        0.2081587629532299,
+        0.35,
+        0.13593876163467056
+      ]
+    ],
+    "elapsedSeconds": 4.0,
+    "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+  },
+  {
+    "id": "cloud-crane",
+    "tier": "back",
+    "source": "Local TripoSR with existing MIT weights",
+    "input": "assets/model-inputs/v3/cloud-crane.png",
+    "triangles": 6000,
+    "vertices": 4971,
+    "glbBytes": 281868,
+    "textureSize": 512,
+    "estimatedTextureMipBytes": 1398101,
+    "bounds": [
+      [
+        -0.1356437834729065,
+        0.0,
+        -0.08915262050385145
+      ],
+      [
+        0.1356437834729065,
+        0.35000000000000003,
+        0.08915262050385143
+      ]
+    ],
+    "elapsedSeconds": 3.84,
+    "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+  },
+  {
+    "id": "jade-cabbage",
+    "tier": "back",
+    "source": "Local TripoSR with existing MIT weights",
+    "input": "assets/model-inputs/v3/jade-cabbage.png",
+    "triangles": 6000,
+    "vertices": 5730,
+    "glbBytes": 316652,
+    "textureSize": 512,
+    "estimatedTextureMipBytes": 1398101,
+    "bounds": [
+      [
+        -0.1630180190441592,
+        0.0,
+        -0.15917648190457906
+      ],
+      [
+        0.1630180190441592,
+        0.35,
+        0.15917648190457906
+      ]
+    ],
+    "elapsedSeconds": 3.95,
+    "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+  },
+  {
+    "id": "brocade-lion",
+    "tier": "far",
+    "source": "Local TripoSR with existing MIT weights",
+    "input": "assets/model-inputs/v3/brocade-lion.png",
+    "triangles": 6000,
+    "vertices": 5466,
+    "glbBytes": 311072,
+    "textureSize": 512,
+    "estimatedTextureMipBytes": 1398101,
+    "bounds": [
+      [
+        -0.18273388209096889,
+        0.0,
+        -0.1246925604550904
+      ],
+      [
+        0.18273388209096889,
+        0.35,
+        0.1246925604550904
+      ]
+    ],
+    "elapsedSeconds": 4.31,
+    "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+  },
+  {
+    "id": "auspicious-koi",
+    "tier": "far",
+    "source": "Local TripoSR with existing MIT weights",
+    "input": "assets/model-inputs/v3/auspicious-koi.png",
+    "triangles": 6000,
+    "vertices": 5311,
+    "glbBytes": 300332,
+    "textureSize": 512,
+    "estimatedTextureMipBytes": 1398101,
+    "bounds": [
+      [
+        -0.17757404718757558,
+        0.0,
+        -0.0837706167750819
+      ],
+      [
+        0.17757404718757558,
+        0.35,
+        0.0837706167750819
+      ]
+    ],
+    "elapsedSeconds": 4.16,
+    "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+  },
+  {
+    "id": "peony-phoenix",
+    "tier": "far",
+    "source": "Local TripoSR with existing MIT weights",
+    "input": "assets/model-inputs/v3/peony-phoenix.png",
+    "triangles": 6000,
+    "vertices": 6181,
+    "glbBytes": 343000,
+    "textureSize": 512,
+    "estimatedTextureMipBytes": 1398101,
+    "bounds": [
+      [
+        -0.227657241620331,
+        0.0,
+        -0.09319128595673042
+      ],
+      [
+        0.227657241620331,
+        0.3499999999999999,
+        0.09319128595673042
+      ]
+    ],
+    "elapsedSeconds": 4.52,
+    "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+  },
+  {
+    "id": "jinxiu-dragon",
+    "tier": "featured",
+    "source": "Local TripoSR with existing MIT weights",
+    "input": "assets/model-inputs/v3/jinxiu-dragon.png",
+    "triangles": 6000,
+    "vertices": 5614,
+    "glbBytes": 313048,
+    "textureSize": 512,
+    "estimatedTextureMipBytes": 1398101,
+    "bounds": [
+      [
+        -0.23031931349243012,
+        0.0,
+        -0.09922770670484188
+      ],
+      [
+        0.23031931349243012,
+        0.35,
+        0.09922770670484188
+      ]
+    ],
+    "elapsedSeconds": 4.06,
+    "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+  },
+  {
+    "id": "vendor",
+    "tier": "vendor",
+    "source": "Local TripoSR with existing MIT weights",
+    "input": "assets/model-inputs/v3/vendor.png",
+    "triangles": 8000,
+    "vertices": 5834,
+    "glbBytes": 419776,
+    "textureSize": 1024,
+    "estimatedTextureMipBytes": 5592405,
+    "bounds": [
+      [
+        -0.3688153975717494,
+        0.0,
+        -0.22280754521089632
+      ],
+      [
+        0.3688153975717494,
+        1.5,
+        0.22280754521089632
+      ]
+    ],
+    "elapsedSeconds": 5.52,
+    "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+  }
+]

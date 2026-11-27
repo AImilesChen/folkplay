@@ -1,0 +1,231 @@
+{
+  "operation": "Outer silence trim only; 120ms leading/200ms trailing margins, internal acting pauses retained",
+  "auditoryDialectVerified": false,
+  "records": [
+    {
+      "file": "catch-1.wav",
+      "rawSeconds": 2.56,
+      "seconds": 1.7412916666666667,
+      "removedLeadingSeconds": 0.25333333333333335,
+      "removedTrailingSeconds": 0.565375,
+      "bytes": 83626,
+      "sha256": "995bfd6d0650294b69ec1bc458cb388b02c5aaa234fca6076847bf363d7217d3"
+    },
+    {
+      "file": "catch-2.wav",
+      "rawSeconds": 2.96,
+      "seconds": 2.2941666666666665,
+      "removedLeadingSeconds": 0.23275,
+      "removedTrailingSeconds": 0.4330833333333333,
+      "bytes": 110164,
+      "sha256": "b9f5d2339e568ad29370bdb9826c294385c4f05cba8be3df4093bdb905d60888"
+    },
+    {
+      "file": "catch-3.wav",
+      "rawSeconds": 2.48,
+      "seconds": 2.48,
+      "removedLeadingSeconds": 0.0,
+      "removedTrailingSeconds": 0.0,
+      "bytes": 119084,
+      "sha256": "5e9e81fff55610d2945c61923c35fd101f925c856fe962519d2668ba9aa50379"
+    },
+    {
+      "file": "crown-1.wav",
+      "rawSeconds": 3.76,
+      "seconds": 3.1245833333333333,
+      "removedLeadingSeconds": 0.237375,
+      "removedTrailingSeconds": 0.3980416666666667,
+      "bytes": 150024,
+      "sha256": "bda9f01e05ad3e9c35fb151eb0f404812d603df191cf943c0766a1a0879f469c"
+    },
+    {
+      "file": "crown-2.wav",
+      "rawSeconds": 2.88,
+      "seconds": 1.8934583333333332,
+      "removedLeadingSeconds": 0.5264166666666666,
+      "removedTrailingSeconds": 0.460125,
+      "bytes": 90930,
+      "sha256": "239b3fbd71d1f841af8fccedef27759e5bcac617801261d8efb812b1ac6fd6fc"
+    },
+    {
+      "file": "head-1.wav",
+      "rawSeconds": 4.0,
+      "seconds": 3.468583333333333,
+      "removedLeadingSeconds": 0.25758333333333333,
+      "removedTrailingSeconds": 0.2738333333333333,
+      "bytes": 166536,
+      "sha256": "e65b4e770fb3362372ac0bc75d1837b448b2baf936717f5fb2b92aae93785b7e"
+    },
+    {
+      "file": "head-2.wav",
+      "rawSeconds": 3.12,
+      "seconds": 2.5010833333333333,
+      "removedLeadingSeconds": 0.236875,
+      "removedTrailingSeconds": 0.38204166666666667,
+      "bytes": 120096,
+      "sha256": "644a2d7d1d7d58a4df2b2d068af35a3d2da01d21f8b9017fcda13fc8314d40b7"
+    },
+    {
+      "file": "miss-1.wav",
+      "rawSeconds": 2.88,
+      "seconds": 1.8414166666666667,
+      "removedLeadingSeconds": 0.5192083333333334,
+      "removedTrailingSeconds": 0.519375,
+      "bytes": 88432,
+      "sha256": "08f0c8ba9c06ecb72f6bbe9685f8083f15f3942a937e4ac56f59176b723b6656"
+    },
+    {
+      "file": "miss-2.wav",
+      "rawSeconds": 4.72,
+      "seconds": 3.2483333333333335,
+      "removedLeadingSeconds": 0.89325,
+      "removedTrailingSeconds": 0.5784166666666667,
+      "bytes": 155964,
+      "sha256": "d4b05acac0936a91b5e23fdb7f9b78e43e8ba809422ed8c08369ef26e3ca680d"
+    },
+    {
+      "file": "miss-3.wav",
+      "rawSeconds": 3.28,
+      "seconds": 3.1074166666666665,
+      "removedLeadingSeconds": 0.0,
+      "removedTrailingSeconds": 0.17258333333333334,
+      "bytes": 149200,
+      "sha256": "b99ab7bda4cf6d1263553cf6eef318f6a799c65c07ce800ad61165f6105fede0"
+    },
+    {
+      "file": "miss-long-1.wav",
+      "rawSeconds": 2.72,
+      "seconds": 2.72,
+      "removedLeadingSeconds": 0.0,
+      "removedTrailingSeconds": 0.0,
+      "bytes": 130604,
+      "sha256": "7be14f01d73a4776b46463fd73a9df9250c95df6e52456518d79e6696cf7ec16"
+    },
+    {
+      "file": "miss-long-2.wav",
+      "rawSeconds": 2.96,
+      "seconds": 1.987625,
+      "removedLeadingSeconds": 0.520375,
+      "removedTrailingSeconds": 0.452,
+      "bytes": 95450,
+      "sha256": "600182b6a1e30003cd28e35154265de5a0a8f9f1015fda55f3b85b9241ebf1d6"
+    },
+    {
+      "file": "miss-short-1.wav",
+      "rawSeconds": 2.64,
+      "seconds": 1.9095416666666667,
+      "removedLeadingSeconds": 0.25445833333333334,
+      "removedTrailingSeconds": 0.476,
+      "bytes": 91702,
+      "sha256": "d5e6ed9fd0cee3c6c9b13813e891edebf94acad8e8baf5d7fb0f25cbab65eb7e"
+    },
+    {
+      "file": "miss-short-2.wav",
+      "rawSeconds": 3.28,
+      "seconds": 2.55425,
+      "removedLeadingSeconds": 0.5177916666666667,
+      "removedTrailingSeconds": 0.20795833333333333,
+      "bytes": 122648,
+      "sha256": "adcbff869e2cfe41a3502296430221e2480665ce44e91771c325274be28b83e1"
+    },
+    {
+      "file": "miss-wide-1.wav",
+      "rawSeconds": 4.4,
+      "seconds": 2.2758333333333334,
+      "removedLeadingSeconds": 0.792,
+      "removedTrailingSeconds": 1.3321666666666667,
+      "bytes": 109284,
+      "sha256": "03a14a209b535f4b8407521eaf098d25408869076b9d389d3c2c216768c56f28"
+    },
+    {
+      "file": "miss-wide-2.wav",
+      "rawSeconds": 3.28,
+      "seconds": 2.039833333333333,
+      "removedLeadingSeconds": 0.4469166666666667,
+      "removedTrailingSeconds": 0.79325,
+      "bytes": 97956,
+      "sha256": "d395f3eb6af9b93d90760ceb8066e212f22acb32322044abbeaa3bdddb5d975d"
+    },
+    {
+      "file": "new-collection-1.wav",
+      "rawSeconds": 3.6,
+      "seconds": 3.6,
+      "removedLeadingSeconds": 0.0,
+      "removedTrailingSeconds": 0.0,
+      "bytes": 172844,
+      "sha256": "12abc5a9a474fc6333c5a461263402c06b42c0559b75c733f9f1e10d65d10e46"
+    },
+    {
+      "file": "new-collection-2.wav",
+      "rawSeconds": 3.12,
+      "seconds": 2.1310416666666665,
+      "removedLeadingSeconds": 0.25204166666666666,
+      "removedTrailingSeconds": 0.7369166666666667,
+      "bytes": 102334,
+      "sha256": "09c02a8b925d9d8e136de26a7c15328e924ceb93a92c5c15b2bb6a6dd81c4446"
+    },
+    {
+      "file": "rare-catch-1.wav",
+      "rawSeconds": 3.6,
+      "seconds": 3.6,
+      "removedLeadingSeconds": 0.0,
+      "removedTrailingSeconds": 0.0,
+      "bytes": 172844,
+      "sha256": "88238abf27c853f19532e9225da57e1bd49a153130f54f38df81bd1f18b0f442"
+    },
+    {
+      "file": "rare-catch-2.wav",
+      "rawSeconds": 5.12,
+      "seconds": 4.221375,
+      "removedLeadingSeconds": 0.0,
+      "removedTrailingSeconds": 0.898625,
+      "bytes": 202670,
+      "sha256": "ecd624b46151dcbdbab3ab22c52baf2797ac298ce928a0c65f2ad7bd038a8549"
+    },
+    {
+      "file": "repeat-head-1.wav",
+      "rawSeconds": 4.88,
+      "seconds": 4.88,
+      "removedLeadingSeconds": 0.0,
+      "removedTrailingSeconds": 0.0,
+      "bytes": 234284,
+      "sha256": "4aa7f178c85e16f98d16e121d611362490072485c35780d5515a792235242885"
+    },
+    {
+      "file": "repeat-head-2.wav",
+      "rawSeconds": 4.24,
+      "seconds": 3.6884166666666665,
+      "removedLeadingSeconds": 0.25183333333333335,
+      "removedTrailingSeconds": 0.29975,
+      "bytes": 177088,
+      "sha256": "d89f7f9c6f425da8b95e8820f0e54fe57c337309c2a3a3b6447752c9b5cc98ad"
+    },
+    {
+      "file": "throw-1.wav",
+      "rawSeconds": 3.28,
+      "seconds": 2.185375,
+      "removedLeadingSeconds": 0.42325,
+      "removedTrailingSeconds": 0.671375,
+      "bytes": 104942,
+      "sha256": "14c43a4549b12e39f25a2b0ff0d87922956e311ff9d871e10c47081f72515b9d"
+    },
+    {
+      "file": "welcome-1.wav",
+      "rawSeconds": 3.52,
+      "seconds": 2.956,
+      "removedLeadingSeconds": 0.23254166666666667,
+      "removedTrailingSeconds": 0.33145833333333335,
+      "bytes": 141932,
+      "sha256": "ab73e7a2b3609c4e356408bcd0beef18cf96b3cfa65a77943315c3138c6a743b"
+    },
+    {
+      "file": "welcome-2.wav",
+      "rawSeconds": 3.76,
+      "seconds": 2.925875,
+      "removedLeadingSeconds": 0.237,
+      "removedTrailingSeconds": 0.597125,
+      "bytes": 140486,
+      "sha256": "cb8c48fc13f2e0805424b05973fceaa42ddad268b535249cd47029c66e51e97d"
+    }
+  ]
+}

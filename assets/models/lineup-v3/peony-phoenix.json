@@ -1,0 +1,25 @@
+{
+  "id": "peony-phoenix",
+  "tier": "far",
+  "source": "Local TripoSR with existing MIT weights",
+  "input": "assets/model-inputs/v3/peony-phoenix.png",
+  "triangles": 6000,
+  "vertices": 6181,
+  "glbBytes": 343000,
+  "textureSize": 512,
+  "estimatedTextureMipBytes": 1398101,
+  "bounds": [
+    [
+      -0.227657241620331,
+      0.0,
+      -0.09319128595673042
+    ],
+    [
+      0.227657241620331,
+      0.3499999999999999,
+      0.09319128595673042
+    ]
+  ],
+  "elapsedSeconds": 4.52,
+  "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+}

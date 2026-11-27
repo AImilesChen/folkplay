@@ -1,0 +1,25 @@
+{
+  "id": "cloud-crane",
+  "tier": "back",
+  "source": "Local TripoSR with existing MIT weights",
+  "input": "assets/model-inputs/v3/cloud-crane.png",
+  "triangles": 6000,
+  "vertices": 4971,
+  "glbBytes": 281868,
+  "textureSize": 512,
+  "estimatedTextureMipBytes": 1398101,
+  "bounds": [
+    [
+      -0.1356437834729065,
+      0.0,
+      -0.08915262050385145
+    ],
+    [
+      0.1356437834729065,
+      0.35000000000000003,
+      0.08915262050385143
+    ]
+  ],
+  "elapsedSeconds": 3.84,
+  "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+}

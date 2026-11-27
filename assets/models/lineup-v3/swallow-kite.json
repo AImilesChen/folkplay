@@ -1,0 +1,25 @@
+{
+  "id": "swallow-kite",
+  "tier": "front",
+  "source": "Local TripoSR with existing MIT weights",
+  "input": "assets/model-inputs/v3/swallow-kite.png",
+  "triangles": 2000,
+  "vertices": 1465,
+  "glbBytes": 87824,
+  "textureSize": 256,
+  "estimatedTextureMipBytes": 349525,
+  "bounds": [
+    [
+      -0.18527489438416217,
+      0.0,
+      -0.07238299500565873
+    ],
+    [
+      0.18527489438416217,
+      0.35,
+      0.07238299500565873
+    ]
+  ],
+  "elapsedSeconds": 2.55,
+  "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+}

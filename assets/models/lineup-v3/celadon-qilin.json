@@ -1,0 +1,25 @@
+{
+  "id": "celadon-qilin",
+  "tier": "back",
+  "source": "Local TripoSR with existing MIT weights",
+  "input": "assets/model-inputs/v3/celadon-qilin.png",
+  "triangles": 6000,
+  "vertices": 5239,
+  "glbBytes": 294348,
+  "textureSize": 512,
+  "estimatedTextureMipBytes": 1398101,
+  "bounds": [
+    [
+      -0.18294987536657215,
+      0.0,
+      -0.1033365520800051
+    ],
+    [
+      0.18294987536657215,
+      0.35,
+      0.1033365520800051
+    ]
+  ],
+  "elapsedSeconds": 4.14,
+  "artStatus": "Actual reconstructed mesh; pending in-game visual inspection"
+}
