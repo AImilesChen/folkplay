@@ -1,0 +1,76 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {newProgress,applyCommand,validProgress} from '../.compiled/model.js';
+import {dailyTasks,DAILY_COIN_MAX,CLASSIC_COMPLETION} from '../.compiled/daily-tasks.js';
+import {ProgressStore} from '../.compiled/store.js';
+import {DailyTaskDock,ScoreResult} from '../.compiled/components.js';
+
+const now=Date.UTC(2026,10,28,12);let seq=0;
+const act=(s,cmd,time=now,id=`daily-${++seq}`)=>applyCommand(s,cmd,id,time);
+const player=()=>act(newProgress(now),{type:'age',value:'accepted'});
+const share=s=>act(act(s,{type:'share-start'}),{type:'share-claim',confirmed:true});
+function finish(s){s=act(s,{type:'start',mode:'classic'});for(let i=0;i<20;i++){const shot=`daily-shot-${++seq}`;s=act(s,{type:'throw',shot});s=act(s,{type:'settle',shot,product:null,points:0});}return s;}
+
+test('starting a share never grants coins; explicit post confirmation is required',()=>{
+ const s=player();assert.throws(()=>act(s,{type:'share-claim',confirmed:true}),/Share the game/);
+ const started=act(s,{type:'share-start'});assert.equal(started.coins,100);assert.equal(started.daily.shareClaimed,false);
+ assert.throws(()=>act(started,{type:'share-claim',confirmed:false}),/Share the game/);
+ assert.equal(act(started,{type:'share-claim',confirmed:true}).coins,130);
+});
+
+test('30 share coins can be claimed only once, including replaying the same receipt',()=>{
+ const started=act(player(),{type:'share-start'}),cmd={type:'share-claim',confirmed:true};
+ const claimed=act(started,cmd,now,'share-receipt');
+ assert.equal(act(claimed,cmd,now,'share-receipt'),claimed);
+ assert.throws(()=>act(claimed,cmd),/already been claimed/);
+ const again=act(claimed,{type:'share-start'});assert.equal(again.coins,130);assert.equal(again.daily.shareClaimed,true);
+});
+
+test('UTC rollover resets share eligibility and requires a new share preparation',()=>{
+ const before=Date.UTC(2026,10,28,23,59,59);const claimed=share(player());
+ assert.throws(()=>act(claimed,{type:'share-claim',confirmed:true},before),/already/);
+ assert.throws(()=>act(claimed,{type:'share-claim',confirmed:true},before+2000),/Share the game/);
+ let next=act(claimed,{type:'share-start'},before+2000);next=act(next,{type:'share-claim',confirmed:true},before+2000);
+ assert.equal(next.coins,160);assert.equal(next.daily.day,'2026-11-29');
+});
+
+test('old progress without share fields keeps wallet, inventory, collection and saved round',()=>{
+ let s=act(player(),{type:'exchange',pack:'rings-100'});s=act(s,{type:'start',mode:'classic'});s.collection['bamboo-panda']=now;s.settings.volume=23;
+ delete s.daily.shareStarted;delete s.daily.shareClaimed;
+ assert(validProgress(s));let value=JSON.stringify(s);const store=new ProgressStore({read:()=>value,write:v=>{value=v;}},now);
+ assert.equal(store.status,'ready');assert.deepEqual(store.state,s);
+ const claimed=share(store.state);assert.equal(claimed.coins,s.coins+30);assert.deepEqual(claimed.round,s.round);assert.deepEqual(claimed.collection,s.collection);assert.equal(claimed.inventory,s.inventory);assert.equal(claimed.settings.volume,23);
+});
+
+test('corrupt sharing fields are rejected and age eligibility still gates rewards',()=>{
+ const s=player();assert.equal(validProgress({...s,daily:{...s.daily,shareStarted:'yes'}}),false);
+ assert.equal(validProgress({...s,daily:{...s.daily,shareClaimed:true,shareStarted:false}}),false);
+ for(const value of ['unknown','denied'])for(const cmd of [{type:'share-start'},{type:'share-claim',confirmed:true}])assert.throws(()=>act({...s,age:value},cmd),/18 or older/);
+});
+
+test('two tabs sharing a save cannot each collect the same daily sharing reward',async()=>{
+ const s=act(player(),{type:'share-start'});let value=JSON.stringify(s);const port={read:()=>value,write:v=>{value=v;}};
+ const a=new ProgressStore(port,now),b=new ProgressStore(port,now);
+ const results=await Promise.allSettled([a.commit({type:'share-claim',confirmed:true},'tab-a-share',now),b.commit({type:'share-claim',confirmed:true},'tab-b-share',now)]);
+ assert.equal(results.filter(r=>r.status==='fulfilled').length,1);assert.equal(JSON.parse(value).coins,130);
+});
+
+test('five daily tasks grant 50 + 10 + 15 + 25 + 30; collection success is not required',()=>{
+ let s=act(player(),{type:'exchange',pack:'rings-100'}),wallet=s.coins;
+ s=act(s,{type:'login'});s=finish(s);s=act(s,{type:'mission',mission:'throws-10'});s=act(s,{type:'mission',mission:'rounds-1'});s=finish(s);s=act(s,{type:'mission',mission:'rounds-2'});s=share(s);
+ assert.equal(DAILY_COIN_MAX,130);assert.equal(s.coins-wallet,130);assert.equal(s.daily.rounds,2);assert.equal(dailyTasks(s,now).length,5);assert(dailyTasks(s,now).every(t=>t.claimed));
+});
+
+test('the twentieth launched ring does not complete a task until its final settlement',()=>{
+ let s=act(player(),{type:'exchange',pack:'rings-20'});s=act(s,{type:'start',mode:'classic'});
+ for(let i=0;i<19;i++){const shot=`finish-${i}`;s=act(s,{type:'throw',shot});s=act(s,{type:'settle',shot,product:null,points:0});}
+ s=act(s,{type:'throw',shot:'last-ring'});assert.equal(s.round.ringsLeft,0);assert.equal(s.daily.rounds,0);assert.equal(s.round.status,'active');
+ assert.throws(()=>act(s,{type:'mission',mission:'rounds-1'}),/Complete/);
+ s=act(s,{type:'settle',shot:'last-ring',product:null,points:0});assert.equal(s.daily.rounds,1);assert.equal(s.round.status,'complete');
+ assert.equal(act(s,{type:'mission',mission:'rounds-1'}).coins,s.coins+15);
+ assert(ScoreResult(s,s.round).includes('All 20 rings are settled'));
+});
+
+test('task dock has separate close controls, five tasks and the full-round explanation',()=>{
+ const html=DailyTaskDock(player());assert.equal((html.match(/data-task-id=/g)||[]).length,5);assert(html.includes('data-action="toggle-tasks"'));assert(html.includes('data-action="close-tasks"'));assert(html.includes(CLASSIC_COMPLETION));assert(html.includes('Up to 130'));assert(html.includes('Share on social media'));
+});

@@ -9,6 +9,7 @@ export default {
   "coins": {
     "newPlayer": 100,
     "dailyLoginFree": 50,
+    "dailyShare": 30,
     "dailyLoginVipTotal": 100,
     "upgradeAfterFreeClaimTopUp": 50,
     "missions": [

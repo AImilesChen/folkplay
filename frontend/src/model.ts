@@ -14,7 +14,7 @@ export type Age='unknown'|'accepted'|'denied';
 export interface Settings { sound:boolean; volume:number; subtitles:boolean; quality:'auto'|'low'|'high'; reduceMotion:boolean }
 export interface Award {base:number;bonus:number;total:number;kind:'product'|'vendor'|'miss';streak:number;headCapped:boolean}
 export interface Round { id:string; mode:Mode; createdAt:number; ringsLeft:number; throws:number; settledThrows?:number; hits:number; score:number; lastShot:string|null; pendingShot:string|null; pendingThrow?:PendingThrow|null; catches:string[]; status:'active'|'complete'|'expired'|'abandoned';physicsVersion?:PhysicsVersion;streak?:number;bestStreak?:number;vendorHits?:number;vendorScoredHits?:number;lastAward?:Award;cleared?:string[];finishedAt?:number;ringScale?:number;landedRings?:RingLanding[] }
-export interface Daily { day:string; loginClaimed:boolean; throws:number; rounds:number; missions:string[] }
+export interface Daily { day:string; loginClaimed:boolean; throws:number; rounds:number; missions:string[];shareStarted?:boolean;shareClaimed?:boolean }
 export interface Receipt { id:string; fingerprint:string; kind:string; at:number }
 export interface SpecialBest {score:number;rings:number;elapsedMs:number}
 export interface Progress { version:1; revision:number; age:Age; coins:number; inventory:number; round:Round|null; collection:Record<string,number>; daily:Daily; settings:Settings; receipts:Receipt[];scoreBook?:ScoreBook;previewCreditGranted?:boolean;specialBests?:Partial<Record<'clear'|'shower'|'magic',SpecialBest>> }
@@ -23,6 +23,8 @@ export type Command =
  | {type:'age'; value:'accepted'|'denied'}
  | {type:'exchange'; pack:'rings-20'|'rings-100'}
  | {type:'login'}
+ | {type:'share-start'}
+ | {type:'share-claim';confirmed:true}
  | {type:'mission'; mission:string}
  | {type:'start'; mode:Mode;pack?:'rings-20'|'rings-100';replaceRound?:boolean}
  | {type:'leave';discardPending?:boolean}
@@ -33,7 +35,7 @@ export type Command =
  | {type:'expire'};
 export class DomainError extends Error { constructor(public code:string,message:string){super(message);this.name='DomainError';} }
 export const utcDay=(time:number)=>new Date(time).toISOString().slice(0,10);
-export const newDaily=(time:number):Daily=>({day:utcDay(time),loginClaimed:false,throws:0,rounds:0,missions:[]});
+export const newDaily=(time:number):Daily=>({day:utcDay(time),loginClaimed:false,throws:0,rounds:0,missions:[],shareStarted:false,shareClaimed:false});
 export function newProgress(time=Date.now(),reduceMotion=false):Progress {
  return {version:1,revision:0,age:'unknown',coins:RULES.coins.newPlayer,inventory:0,round:null,collection:{},scoreBook:emptyScoreBook(),daily:newDaily(time),settings:{sound:true,volume:70,subtitles:true,quality:'auto',reduceMotion},receipts:[]};
 }
@@ -53,6 +55,7 @@ export function validProgress(v:unknown):v is Progress {
  if(!v||typeof v!=='object')return false;const s=v as Progress;
  if(s.version!==1||!integer(s.revision)||!['unknown','accepted','denied'].includes(s.age)||!integer(s.coins)||!integer(s.inventory)||!validSettings(s.settings))return false;
  if(!s.daily||!/^\d{4}-\d{2}-\d{2}$/.test(s.daily.day)||!integer(s.daily.throws)||!integer(s.daily.rounds)||typeof s.daily.loginClaimed!=='boolean'||!Array.isArray(s.daily.missions)||!s.daily.missions.every(x=>RULES.coins.missions.some(m=>m.id===x)))return false;
+ if((s.daily.shareStarted!==undefined&&typeof s.daily.shareStarted!=='boolean')||(s.daily.shareClaimed!==undefined&&typeof s.daily.shareClaimed!=='boolean')||(s.daily.shareClaimed&&!s.daily.shareStarted))return false;
  if(!s.collection||typeof s.collection!=='object'||Array.isArray(s.collection)||!Object.entries(s.collection).every(([id,n])=>!!productById(id)&&integer(n)))return false;
  if(!Array.isArray(s.receipts)||s.receipts.length>100||!s.receipts.every(r=>r&&typeof r.id==='string'&&r.id.length<=120&&typeof r.fingerprint==='string'&&typeof r.kind==='string'&&integer(r.at)))return false;
  if(s.previewCreditGranted!==undefined&&typeof s.previewCreditGranted!=='boolean')return false;
@@ -93,6 +96,11 @@ export function applyCommand(previous:Progress,cmd:Command,id:string,time:number
   s.coins-=pack.coins;s.inventory+=pack.rings;break;
  }
  case 'login':if(s.daily.loginClaimed)throw new DomainError('claimed','Your login coins have already been claimed for this UTC day.');s.daily.loginClaimed=true;s.coins+=RULES.coins.dailyLoginFree;break;
+ case 'share-start':s.daily.shareStarted=true;break;
+ case 'share-claim':
+  if(s.daily.shareClaimed)throw new DomainError('claimed','Your sharing reward has already been claimed for this UTC day.');
+  if(!s.daily.shareStarted||cmd.confirmed!==true)throw new DomainError('task-locked','Share the game, then confirm that you posted it.');
+  s.daily.shareClaimed=true;s.coins+=RULES.coins.dailyShare;break;
  case 'mission':{
   const m=RULES.coins.missions.find(m=>m.id===cmd.mission);if(!m)throw new DomainError('invalid','Unknown task.');
   if(s.daily.missions.includes(m.id))throw new DomainError('claimed','This task reward has already been claimed.');

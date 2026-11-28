@@ -602,3 +602,31 @@ html[data-game-layout="mobile-landscape"] body.game-expanded .platform-nav+.game
 @media(max-width:760px){.market-stats .stat-icon{width:17px;height:17px}}
 /* A clearly marked loading illustration replaces the empty black waiting screen. */
 #game-loading{background:linear-gradient(#180f08a6,#180f08c9),url('/assets/stall-desktop.webp') center/cover no-repeat;color:#ffe2a4;text-shadow:0 2px 5px #000;font-weight:600}
+
+/* Daily rewards float over the stall; neither menu changes the world framing. */
+.task-dock{position:absolute;top:max(96px,16%);right:var(--market-right,16px);z-index:7;width:244px;display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none}
+.task-dock>*{pointer-events:auto}.task-toggle{width:auto;min-width:120px;min-height:36px;gap:7px;flex:none;white-space:nowrap}
+.task-toggle>svg{width:19px;height:19px;flex:none}.task-toggle [data-task-arrow]{font-size:19px;line-height:1}
+.task-badge{display:grid;place-items:center;min-width:19px;height:19px;padding:0 4px;border-radius:12px;background:#f5cc74;color:#35220d;font-size:11px;box-shadow:0 1px 5px #0004}
+.task-panel{display:none;box-sizing:border-box;width:100%;max-height:480px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#bc9755 #17352c;color:#f5e7c0;border:2px solid #bd8d4c;border-radius:15px;background:linear-gradient(145deg,#254b3e,#102c26);box-shadow:inset 0 0 0 2px #152c24,inset 0 0 0 3px #8c703e,0 8px 22px #100c0790;font-family:var(--font-ui);text-align:left}
+.tasks-open .task-panel{display:block}.task-panel-head{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:9px;padding:15px 12px 12px;background:#1a3b31;border-bottom:1px solid #94774770}
+.task-panel-head div>span{font-size:7px;letter-spacing:.12em;color:#c6af79}.task-panel-head h2{margin:4px 0 0;font:700 19px/1.1 var(--font-display,var(--font-ui));color:#ffe4a4}
+.task-panel-head>strong{font-size:15px;color:#f4cb70;text-align:right;white-space:nowrap}.task-panel-head small{display:block;margin-top:3px;font-size:9px;font-weight:400;color:#c8bb94}
+.task-panel .daily-task-list{display:grid;gap:0;padding:0 10px;margin:0}.daily-task{display:grid;grid-template-columns:25px minmax(0,1fr) 52px;gap:7px;align-items:center;min-height:76px;padding:11px 0;border-bottom:1px solid #9e91502b}
+.daily-task-art{display:grid;place-items:center;width:25px;height:30px;color:#d9b666}.daily-task-art svg{width:24px;height:24px}.daily-task-copy{min-width:0}.daily-task h3{margin:0;font:600 12px/1.35 var(--font-ui);color:#f5e5be}
+.daily-task-progress{display:block;margin-top:4px;font-size:9px;line-height:1.35;color:#c3bba2}.daily-task progress{display:block;width:100%;height:4px;margin-top:6px;accent-color:#d6b55e}
+.daily-task-reward{display:grid;justify-items:center;gap:5px}.daily-task-reward>strong{font-size:15px;line-height:1;color:#ffdb80}
+.task-claim.button{min-height:30px;min-width:49px;padding:5px 5px;border:1px solid #aa8b53;border-radius:7px;background:#273f32;color:#ecd4a2;font-size:10px;line-height:1.2;font-weight:700}
+.is-ready .task-claim.button{background:linear-gradient(#ffdf94,#d9a04d);border-color:#edc878;color:#32210d;box-shadow:0 2px 0 #52391a}
+.is-claimed .daily-task-art,.is-claimed .daily-task-copy,.is-claimed .daily-task-reward{opacity:.55}.task-claim.button:disabled{cursor:default}.task-round-help{margin:0 12px;padding:12px 0 4px;font-size:10px;line-height:1.5;color:#d4c69d}.task-round-help summary{cursor:pointer;color:#e9d197}.task-round-help p{margin:8px 0 0}.task-reset-note{margin:8px 12px 14px;font-size:9px;line-height:1.4;color:#b4b49c}
+.task-shade{display:none}.tasks-overlay.tasks-open .task-shade{display:block;position:absolute;inset:var(--game-top-gap,76px) 0 0;z-index:14;border:0;border-radius:0;background:#100d0955;touch-action:manipulation}
+.tasks-overlay.tasks-open .task-dock{z-index:15;bottom:12px}.tasks-overlay .task-panel{max-height:none;min-height:0;flex:1}.tasks-overlay.tasks-open .special-controls{visibility:hidden}
+.classic-completion-note{margin:12px 0;padding:11px 12px;border-left:3px solid #c9a254;background:#d5b87310;color:#e3d7b7;font-size:12px;line-height:1.55}
+.share-reward-hero{display:flex;align-items:center;justify-content:center;gap:22px;padding:12px 0 24px}.share-reward-hero>span{display:grid;place-items:center;width:70px;height:70px;border:2px solid #d0a85b;border-radius:50%;font-size:46px;color:#f1cc78;background:radial-gradient(circle at 30% 20%,#a8793c,#332916)}.share-reward-hero strong{font-size:42px;line-height:1;color:#f6d78b}.share-reward-hero small{display:block;margin-top:6px;font-size:13px;font-weight:400;color:#d5c298}
+.share-link-label{display:block;margin:16px 0 7px;font-size:12px;font-weight:700}.share-link-input{width:100%;min-height:42px;padding:9px 12px;color:#f5dfaa;background:#122b24;border:1px solid #9d8250;border-radius:8px;font:14px var(--font-ui)}.share-options{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 22px}.share-post-check{display:flex;align-items:flex-start;gap:9px;font-size:14px;line-height:1.5}.share-post-check input{width:18px;height:18px;flex:none;margin-top:2px;accent-color:#d7b363}
+html[data-game-layout="mobile-landscape"] .task-dock{top:var(--game-top-gap);right:max(10px,env(safe-area-inset-right));width:min(280px,calc(100vw - 40px));z-index:15}
+@media(max-width:900px),(max-height:650px){.task-toggle{min-height:44px}.task-dock{width:min(280px,calc(100vw - 40px))}.task-claim.button{min-height:44px}.task-panel-head h2{font-size:18px}.task-panel-head{padding-top:11px;padding-bottom:10px}.daily-task{min-height:78px}}
+
+.task-feedback{margin:10px 10px 0;padding:8px 9px;border:1px solid #b99b5260;border-radius:7px;background:#cba24b18;color:#ffe1a1;font-size:10px;line-height:1.45}
+.reward-added{animation:coin-reward-glow .9s ease-out}@keyframes coin-reward-glow{0%,100%{filter:none}35%{filter:drop-shadow(0 0 7px #ffd87d)}}
+@media(prefers-reduced-motion:reduce){.reward-added{animation:none}}

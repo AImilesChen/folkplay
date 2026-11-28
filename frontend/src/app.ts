@@ -4,6 +4,7 @@ import type {GameLayout} from './game/device-layout.js';
 import {renderPage,button,escapeHTML,href,SPECIAL_MODES,MobileOrientationPrompt,ScoreResult,ScoreHistory} from './components.js';
 import {productById} from './catalog.js';
 import {RULES} from './rules.js';
+import {CLASSIC_COMPLETION,DAILY_COIN_MAX,GAME_SHARE,dailyTasks,taskReadyCount} from './daily-tasks.js';
 import {dailyAt,DomainError,isExpired,newProgress,applyCommand} from './model.js';
 import type {Command,Mode,Settings} from './model.js';
 import {ProgressStore,STORAGE_KEY,BACKUP_KEY} from './store.js';
@@ -43,7 +44,7 @@ const analytics=new Analytics({measurementId:CONFIG.analytics.measurementId??'',
 let modal='';let busy=false;let filter='all';let returnAction='';let success='';let toastTimer=0;let dragging:{x:number;y:number;time:number;pointer:number}|null=null;
 let currentDay=new Date().toISOString().slice(0,10);
 let lastOperation:Command|null=null;let audio:AudioContext|null=null;
-let ageChoice:Mode|'pack'|'daily'|null=null;
+let ageChoice:Mode|'pack'|'daily'|'share'|null=null;
 let classicPack:'rings-20'|'rings-100'='rings-20';
 let inlineAgeAccepted=false;
 let pageWasHidden=false;
@@ -56,6 +57,11 @@ const touchPointer=matchMedia('(pointer: coarse) and (hover: none)');
 const touchPreview=physicsLab&&localTestCredits&&new URLSearchParams(location.search).get('device')==='touch';
 let deviceLayout:GameLayout=gameLayout(innerWidth,innerHeight,touchPointer.matches||touchPreview);
 let menuCollapsed=deviceLayout.startsWith('mobile-');
+const taskPreferenceKey=progressKey+'.tasks-collapsed';
+let tasksCollapsed=innerWidth<1500||deviceLayout.startsWith('mobile-');
+try{const saved=localStorage.getItem(taskPreferenceKey);if(saved==='true'||saved==='false')tasksCollapsed=saved==='true';}catch{/* Keep the responsive default. */}
+if(deviceLayout.startsWith('mobile-'))tasksCollapsed=true;
+let shareConfirmed=false;
 let cancelGesture=()=>{dragging=null;};
 const orientationDialog=document.createElement('dialog');
 orientationDialog.id='mobile-orientation';orientationDialog.className='orientation-gate';
@@ -63,12 +69,13 @@ orientationDialog.setAttribute('aria-labelledby','orientation-title');
 orientationDialog.setAttribute('aria-describedby','orientation-description');
 orientationDialog.innerHTML=MobileOrientationPrompt();document.body.append(orientationDialog);
 orientationDialog.addEventListener('cancel',e=>e.preventDefault());
-function inputBlocked():boolean{return isGame()&&!inLab&&blocksGameInput(deviceLayout,menuCollapsed);}
+function tasksOverlay():boolean{return innerWidth<1100||innerHeight<650||deviceLayout.startsWith('mobile-');}
+function inputBlocked():boolean{return isGame()&&!inLab&&(blocksGameInput(deviceLayout,menuCollapsed)||(!tasksCollapsed&&tasksOverlay()));}
 function syncGamePause():void{engine.setPaused?.(dialog.open||viewInterrupted||document.hidden||inputBlocked());}
 function syncDeviceLayout():void{
  const previous=deviceLayout;
  deviceLayout=gameLayout(innerWidth,innerHeight,touchPointer.matches||touchPreview);
- if(deviceLayout.startsWith('mobile-')&&previous!==deviceLayout)menuCollapsed=true;
+ if(deviceLayout.startsWith('mobile-')&&previous!==deviceLayout){menuCollapsed=true;tasksCollapsed=true;}
  document.documentElement.dataset.gameLayout=isGame()&&!inLab?deviceLayout:'desktop';
  if(previous!==deviceLayout)cancelGesture();
  const blocked=isGame()&&!inLab&&deviceLayout==='mobile-portrait';
@@ -76,8 +83,22 @@ function syncDeviceLayout():void{
   cancelGesture();vendorFeedback.dismiss();void audio?.suspend();
   if(!orientationDialog.open)orientationDialog.showModal();
  }else if(orientationDialog.open)orientationDialog.close();
- syncMenu();syncGamePause();
+ syncTasks();syncGamePause();
 }
+function syncTasks():void{
+ const shell=site.querySelector<HTMLElement>('.stall-shell');if(!shell)return;
+ const overlay=tasksOverlay(),count=taskReadyCount(state());
+ shell.classList.toggle('tasks-open',!tasksCollapsed);shell.classList.toggle('tasks-overlay',overlay);
+ const toggle=shell.querySelector<HTMLButtonElement>('.task-toggle');toggle?.setAttribute('aria-expanded',String(!tasksCollapsed));
+ const label=shell.querySelector('[data-task-toggle-label]');if(label)label.textContent=tasksCollapsed?'Tasks':'Hide Tasks';
+ const arrow=shell.querySelector('[data-task-arrow]');if(arrow)arrow.textContent=tasksCollapsed?'‹':'›';
+ const badge=shell.querySelector<HTMLElement>('[data-task-badge]');if(badge){badge.hidden=count===0;badge.textContent=String(count);badge.setAttribute('aria-label',`${count} rewards available`);}
+ const content=shell.querySelector<HTMLElement>('#daily-tasks-panel');
+ if(content){content.hidden=tasksCollapsed;content.inert=tasksCollapsed;if(!tasksCollapsed&&!overlay){const controls=shell.querySelector('.special-controls');content.style.maxHeight=Math.max(120,(controls?.getBoundingClientRect().top??shell.getBoundingClientRect().bottom)-content.getBoundingClientRect().top-12)+'px';}else content.style.removeProperty('max-height');}
+ const modes=shell.querySelector<HTMLElement>('.stall-menu-dock');if(modes)modes.inert=overlay&&!tasksCollapsed;
+ syncMenu();
+}
+function setTasksCollapsed(value:boolean,remember=false):void{tasksCollapsed=value;if(remember)try{localStorage.setItem(taskPreferenceKey,String(value));}catch{/* Current view still changes when preferences cannot be saved. */}syncTasks();}
 let ringScale=1;
 function refreshAim():void{
  const percent=state().round?.status==='active'?Math.round(aim.power*100):0;
@@ -113,6 +134,10 @@ const state=()=>store.state;
 const isGame=()=>physicsLab||inLab||route==='/'||route==='/games/ring-toss/';
 function announce(message:string):void {announcer.textContent='';requestAnimationFrame(()=>{announcer.textContent=message;});}
 function toast(message:string):void {clearTimeout(toastTimer);toastEl.textContent=message;toastEl.hidden=false;announce(message);toastTimer=window.setTimeout(()=>{toastEl.hidden=true;},6500);}
+function taskRewardFeedback(message:string):void{
+ const feedback=site.querySelector<HTMLElement>('[data-task-feedback]');if(feedback){feedback.textContent=message;feedback.hidden=false;}else announce(message);
+ const wallet=site.querySelector<HTMLElement>('.market-coins');wallet?.classList.add('reward-added');window.setTimeout(()=>wallet?.classList.remove('reward-added'),900);
+}
 function focusAction(action:string):void {if(!action)return;document.querySelector<HTMLElement>(`[data-action="${CSS.escape(action)}"]`)?.focus();}
 function repaint():void {
  engine.configureRound?.(state().round);vendorFeedback.configure();
@@ -214,14 +239,18 @@ function renderModal():void {
   const packs=buying?`<div class="game-pack-grid" role="group" aria-label="Ring packs">${RULES.rings.packages.map(p=>`<button type="button" class="game-pack ${p.id===classicPack?'selected':''}" aria-pressed="${p.id===classicPack}" data-action="classic-pack:${p.id}"${disabled?' disabled':''}><span class="pack-ring" aria-hidden="true"></span><strong>${p.rings} <small>Rings</small></strong><span class="pack-price">${p.coins} Coins</span>${p.rings===100?'<em>5 rounds</em>':'<em>1 round</em>'}</button>`).join('')}</div>`:'';
   const startVerb=s.round?.status==='active'&&s.round.mode!=='classic'?'Switch':'Start';
   const label=exchangeOnly?`${pack.coins} Coins · Exchange`:buying?`${pack.coins} Coins · ${startVerb}`:`Use 20 rings · ${startVerb}`;
-  panel(exchangeOnly?'Ring counter':'Classic Toss',`<div class="classic-hero" aria-hidden="true"><img src="/assets/game/products/brocade-lion.webp" alt=""><img src="/assets/game/products/bamboo-panda.webp" alt=""><img src="/assets/game/products/jade-rabbit.webp" alt=""><span></span></div><p class="game-caption">${exchangeOnly?'Pick your rings for the next round.':'20 rings. One round. Bring home your favorites.'}</p>${packs}${balance()}${exchangeOnly?'':switchWarning('classic')}${gameAgeField()}${buying&&s.coins<pack.coins?inlineReward():''}<p class="safe-note">${buying&&!exchangeOnly?`${pack.rings} rings added · 20 used now${pack.rings>20?' · 80 stay in inventory':''}`:exchangeOnly?'Exchange only. Start whenever you are ready.':'Uses inventory · No extra coin charge'}</p>`,button('Cancel','close')+button(label,exchangeOnly?'exchange-selected':'classic-start','primary',disabled||gameAgeBlocked()||(buying&&s.coins<pack.coins)));return;
+  panel(exchangeOnly?'Ring counter':'Classic Toss',`<div class="classic-hero" aria-hidden="true"><img src="/assets/game/products/brocade-lion.webp" alt=""><img src="/assets/game/products/bamboo-panda.webp" alt=""><img src="/assets/game/products/jade-rabbit.webp" alt=""><span></span></div><p class="game-caption">${exchangeOnly?'Pick your rings for the next round.':'20 rings. One round. Bring home your favorites.'}</p>${packs}${balance()}${exchangeOnly?'':`<p class="classic-completion-note">${CLASSIC_COMPLETION} Pausing or refreshing keeps the same saved round.</p>`+switchWarning('classic')}${gameAgeField()}${buying&&s.coins<pack.coins?inlineReward():''}<p class="safe-note">${buying&&!exchangeOnly?`${pack.rings} rings added · 20 used now${pack.rings>20?' · 80 stay in inventory':''}`:exchangeOnly?'Exchange only. Start whenever you are ready.':'Uses inventory · No extra coin charge'}</p>`,button('Cancel','close')+button(label,exchangeOnly?'exchange-selected':'classic-start','primary',disabled||gameAgeBlocked()||(buying&&s.coins<pack.coins)));return;
  }
  if(modal==='graphics'){panel('Let’s restore the view','<p>The game view was interrupted. New throws are paused while the original saved record is checked.</p><div class="notice">Confirmed catches and unallocated inventory stay. An unsettled throw needs its original result before another throw can start.</div>',button('Check saved round','restore-view','primary',disabled));return;}
  if(modal==='coins-low'){panel('Not enough coins',`${balance()}<p>${escapeHTML(success||'Choose a pack or mode within your balance.')} Claim available daily rewards or return when more coins are available.</p>`,button('Daily rewards','daily','primary')+button('Back to the stall','close'));return;}
  if(modal==='daily'){
   const day=dailyAt(s,Date.now());
-  const tasks=RULES.coins.missions.map(m=>{const goal=m.id==='throws-10'?10:m.id==='rounds-1'?1:2;const count=m.id==='throws-10'?day.throws:day.rounds;const claimed=day.missions.includes(m.id);return `<div class="task-row"><div>${m.id==='throws-10'?'Throw 10 rings':`Finish ${goal} ${goal===1?'round':'rounds'}`}<small>${Math.min(count,goal)} / ${goal} ${m.id==='throws-10'?'valid throws':'completed'}</small></div>${button(claimed?'Claimed':disabled?'Confirming…':`Claim ${m.coins}`,`mission:${m.id}`,'primary',disabled||claimed||count<goal)}</div>`;}).join('');
-  panel('Your daily coins',`<div class="eyebrow">Daily rewards · UTC day ${day.day}</div><div class="reward-strip"><div><h3>50 login coins</h3><p>${day.loginClaimed?'Claimed today. Come back next UTC day.':'Ready to claim for today.'}</p></div>${button(day.loginClaimed?'Claimed':disabled?'Confirming…':'Claim 50','claim-login','primary',disabled||day.loginClaimed)}</div><h3 class="block-gap">Classic Toss tasks</h3>${tasks}<p class="safe-note">Each reward can be claimed once per UTC day. </p>${success?`<p class="inline-status" role="status">${escapeHTML(success)}</p>`:''}`,button('Back to the stall','close','primary',disabled),true);return;
+  const tasks=dailyTasks(s).map(t=>`<div class="task-row"><div>${t.title}<small>${t.id==='checkin'?(t.claimed?'Claimed today':'Ready today'):t.id==='share'?'Post, return and self-confirm once today':`${t.count} / ${t.goal} ${t.id==='throws-10'?'valid throws':'completed'}`}</small></div>${button(t.claimed?'Claimed':t.id==='share'?`Share · +${t.coins}`:`Claim ${t.coins}`,t.action,'primary',disabled||t.claimed||(!t.ready&&t.id!=='share'))}</div>`).join('');
+  panel('Your daily coins',`<div class="eyebrow">UTC day ${day.day} · Up to ${DAILY_COIN_MAX} coins</div>${tasks}<p class="safe-note">${CLASSIC_COMPLETION} Each reward can be claimed once per UTC day. Sharing is self-confirmed, without checking the social post.</p>${success?`<p class="inline-status" role="status">${escapeHTML(success)}</p>`:''}`,button('Back to the stall','close','primary',disabled),true);return;
+ }
+ if(modal==='share'){
+  const day=dailyAt(s,Date.now()),claimed=!!day.shareClaimed;
+  panel('Share & earn 30 coins',`<div class="share-reward-hero" aria-hidden="true"><span>↗</span><strong>+${RULES.coins.dailyShare}<small>coins</small></strong></div><p>Share TAOQUAN on a social platform. Return here after publishing to claim your daily reward.</p><label class="share-link-label" for="game-share-link">Game link</label><input id="game-share-link" class="share-link-input" readonly value="${GAME_SHARE.url}"><div class="share-options">${typeof navigator.share==='function'?button('Share with your device','share-device','primary',disabled||claimed):''}${button('Copy game link','share-copy','',disabled||claimed)}</div>${claimed?'<p class="inline-status" role="status">Sharing reward claimed today. Come back next UTC day.</p>':`<label class="share-post-check"><input id="share-post-confirm" type="checkbox"${shareConfirmed?' checked':''}${!day.shareStarted?' disabled':''}> I posted this game on a social platform.</label>`}<p class="safe-note">This reward uses your own confirmation. We do not verify social posts. Opening a share window or copying the link does not automatically award coins. Once per UTC day, saved in this browser.</p>${success?`<p class="inline-status" role="status">${escapeHTML(success)}</p>`:''}`,button('Back to the stall','close')+button(claimed?'Claimed today':'I shared · Claim 30 coins','claim-share','primary',disabled||claimed||!day.shareStarted||!shareConfirmed));return;
  }
  if(modal==='settings'){
   const fullscreen=button(document.body.classList.contains('game-expanded')?'Exit full screen':'Full screen','fullscreen');
@@ -280,6 +309,7 @@ async function confirmAge():Promise<void> {
   return;
  }
  if(choice==='daily'){success='';openModal('daily');return;}
+ if(choice==='share'){shareConfirmed=false;success='';openModal('share');return;}
  if(choice){openModal(isSpecial(choice)?'special:'+choice:'classic-intro');return;}
  menuCollapsed=false;syncMenu();
 }
@@ -307,8 +337,15 @@ async function dispatch(action:string):Promise<void> {
   }
  if(action==='toggle-menu'){
   if(state().round?.pendingShot){toast('Let this ring settle before changing the view.');return;}
-  menuCollapsed=!menuCollapsed;cancelGesture();if(!menuCollapsed&&deviceLayout==='mobile-landscape')vendorFeedback.dismiss();syncMenu();engine.configure(state().settings);return;
+  menuCollapsed=!menuCollapsed;if(!menuCollapsed&&tasksOverlay())tasksCollapsed=true;cancelGesture();if(!menuCollapsed&&deviceLayout==='mobile-landscape')vendorFeedback.dismiss();syncTasks();engine.configure(state().settings);return;
  }
+ if(action==='toggle-tasks'||action==='close-tasks'){
+  const opening=action==='toggle-tasks'&&tasksCollapsed;
+  if(opening&&state().round?.pendingShot){toast('Let this ring settle before opening tasks.');return;}
+  if(opening&&tasksOverlay())menuCollapsed=true;
+  cancelGesture();setTasksCollapsed(!opening,true);if(!opening)site.querySelector<HTMLButtonElement>('.task-toggle')?.focus();return;
+ }
+ if(action==='task-play'){setTasksCollapsed(true);await dispatch('classic-intro');return;}
  if(action.startsWith('special:')){const mode=action.slice(8);if(isSpecial(mode))openModal(action,action);return;}
  if(action.startsWith('start-special:')){const mode=action.slice(14);if(isSpecial(mode))await startMode(mode);return;}
  if(action==='preview-credit'&&localTestCredits){await transact({type:'preview-credit'},()=>{closeModal();toast('5,000 test coins added. Local playtest only.');});return;}
@@ -338,8 +375,22 @@ async function dispatch(action:string):Promise<void> {
   await transact({type:'exchange',pack:classicPack},()=>{modal='classic-intro';success='';announce(`${offer.rings} rings added. Ready to start.`);});return;
  }
  if(action==='inline-login'){if(await acceptGameAge())await transact({type:'login'},()=>{success='50 coins added.';announce(success);});return;}
- if(action==='claim-login'){if(requireAge())await transact({type:'login'},()=>{success='50 login coins added.';analytics.event('daily_reward_claimed',{count:50});announce(success);});return;}
- if(action.startsWith('mission:')){if(requireAge())await transact({type:'mission',mission:action.slice(8)},()=>{success='Task reward confirmed in the local record.';announce(success);});return;}
+ if(action==='claim-login'){if(requireAge())await transact({type:'login'},()=>{success='50 check-in coins added.';analytics.event('daily_reward_claimed',{count:50});if(modal)announce(success);else taskRewardFeedback(success);});return;}
+ if(action.startsWith('mission:')){if(requireAge())await transact({type:'mission',mission:action.slice(8)},()=>{success='Task reward added to your coins.';if(modal)announce(success);else taskRewardFeedback(success);});return;}
+ if(action==='share'){if(requireAge('share')){shareConfirmed=false;success='';openModal('share',action);}return;}
+ if(action==='share-copy'){
+  if(!requireAge('share'))return;
+  try{await navigator.clipboard.writeText(GAME_SHARE.url);await transact({type:'share-start'},()=>{success='Link copied. Post it on a social platform, then confirm below.';announce(success);});}catch{toast('Copy could not start. Use your device share option, or try again.');}return;
+ }
+ if(action==='share-device'){
+  if(!requireAge('share'))return;
+  if(typeof navigator.share!=='function'){toast('Use Copy game link, then post it on a social platform.');return;}
+  try{await navigator.share(GAME_SHARE);await transact({type:'share-start'},()=>{success='After publishing on a social platform, confirm below to claim your coins.';announce(success);});}catch(error){if(!(error instanceof DOMException&&error.name==='AbortError'))toast('Sharing could not open. Try copying the game link instead.');}return;
+ }
+ if(action==='claim-share'){
+  if(!shareConfirmed){toast('Confirm that you posted the game on social media first.');return;}
+  if(requireAge('share'))await transact({type:'share-claim',confirmed:true},()=>{success='30 sharing coins added. Your daily sharing reward is claimed.';announce(success);analytics.event('daily_reward_claimed',{count:30});});return;
+ }
  if(action==='classic'){await startMode(action);return;}
  if(action==='resume'){if(isExpired(state().round,Date.now()))openModal('expired');else {closeModal();if(state().round?.pendingThrow)void runOriginalThrow(state().round!.pendingThrow!);}return;}
  if(action==='leave'){openModal('leave');return;}
@@ -485,13 +536,13 @@ async function labAction(action:string):Promise<void> {
  }
 }
 document.addEventListener('click',e=>{const anchor=(e.target as Element).closest<HTMLAnchorElement>('a[href]');if(returningFromModal&&anchor&&anchor.origin===location.origin){e.preventDefault();queuedNavigation=anchor.href;return;}const target=(e.target as Element).closest<HTMLElement>('[data-action]');if(!target||target instanceof HTMLButtonElement&&target.disabled)return;const action=target.dataset.action;if(action){e.preventDefault();void dispatch(action);}});
-document.addEventListener('change',e=>{const input=e.target as HTMLInputElement;if(input.id==='age-inline-confirm'){inlineAgeAccepted=input.checked;renderModal();return;}if(input.id==='age-confirm'||input.id==='age-dialog-confirm'){const scope=input.id==='age-confirm'?site:dialog;const btn=scope.querySelector<HTMLButtonElement>('[data-action="confirm-age"]');if(btn)btn.disabled=!input.checked;}});
+document.addEventListener('change',e=>{const input=e.target as HTMLInputElement;if(input.id==='share-post-confirm'){shareConfirmed=input.checked;const claim=dialog.querySelector<HTMLButtonElement>('[data-action="claim-share"]');if(claim)claim.disabled=!shareConfirmed||busy||!dailyAt(state(),Date.now()).shareStarted;return;}if(input.id==='age-inline-confirm'){inlineAgeAccepted=input.checked;renderModal();return;}if(input.id==='age-confirm'||input.id==='age-dialog-confirm'){const scope=input.id==='age-confirm'?site:dialog;const btn=scope.querySelector<HTMLButtonElement>('[data-action="confirm-age"]');if(btn)btn.disabled=!input.checked;}});
 dialog.addEventListener('cancel',e=>{e.preventDefault();closeModal();});
 window.addEventListener('popstate',()=>{if(returningFromModal){returningFromModal=false;dialog.dataset.navigation='closed';if(queuedNavigation){const url=queuedNavigation;queuedNavigation=null;queuedModal=null;location.assign(url);return;}const next=queuedModal;queuedModal=null;if(next)openModal(next.name,next.trigger);return;}if(dialog.open)closeModal(true);});
 window.addEventListener('resize',()=>{const notice=document.querySelector<HTMLElement>('.preview-notice');if(notice)document.documentElement.style.setProperty('--preview-height',notice.offsetHeight+'px');if(dragging){cancelGesture();announce('Throw cancelled because the viewport changed. No ring was used.');}syncDeviceLayout();});
 touchPointer.addEventListener('change',syncDeviceLayout);
 window.addEventListener('storage',e=>{if(e.key===progressKey&&!busy&&!store.pending){try{store.query();repaint();if(modal)renderModal();toast('Progress updated from another tab.');}catch{success='Progress could not be read from another tab.';openModal('save-error');}}});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){syncGamePause();cancelGesture();pageWasHidden=true;vendorFeedback.dismiss();void audio?.suspend();}else{syncDeviceLayout();const day=new Date().toISOString().slice(0,10);if(day!==currentDay){currentDay=day;repaint();if(modal==='daily')renderModal();}if(pageWasHidden&&isGame()&&isExpired(state().round,Date.now()))openModal('expired');pageWasHidden=false;}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){syncGamePause();cancelGesture();pageWasHidden=true;vendorFeedback.dismiss();void audio?.suspend();}else{syncDeviceLayout();const day=new Date().toISOString().slice(0,10);if(day!==currentDay){currentDay=day;shareConfirmed=false;repaint();if(modal==='daily'||modal==='share')renderModal();}if(pageWasHidden&&isGame()&&isExpired(state().round,Date.now()))openModal('expired');pageWasHidden=false;}});
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)document.body.classList.remove('game-expanded');});
 window.addEventListener('pagehide',()=>{dragging=null;vendorFeedback.dispose();unsubscribeEngine();engine.dispose();});
 try{const saved=localStorage.getItem('folkplay.analytics-choice');if(saved==='accepted'||saved==='rejected')analytics.setConsent(saved);}catch{/* Default remains unset and no tracker loads. */}
@@ -505,3 +556,7 @@ function renderPhysicsLab():void{if(document.getElementById('physics-test-lab'))
 if(physicsLab)setInterval(()=>{const el=document.getElementById('engine-diagnostics'),raw=document.getElementById('webgl-host')?.dataset.diagnostics;if(el&&raw)el.textContent=JSON.stringify(JSON.parse(raw),null,2);},1000);
 
 if(localTestCredits&&store.status==='ready'&&!state().previewCreditGranted)void transact({type:'preview-credit',initial:true},()=>toast('5,000 test coins added. Local playtest only.'));
+
+window.setInterval(()=>{const day=new Date().toISOString().slice(0,10);if(day!==currentDay&&!busy&&!dragging&&!state().round?.pendingShot){currentDay=day;shareConfirmed=false;repaint();if(modal==='daily'||modal==='share')renderModal();}},30000);
+
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dialog.open&&!tasksCollapsed){e.preventDefault();e.stopPropagation();setTasksCollapsed(true,true);site.querySelector<HTMLButtonElement>('.task-toggle')?.focus();}},true);
