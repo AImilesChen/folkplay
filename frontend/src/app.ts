@@ -111,7 +111,16 @@ function syncTasks():void{
  const arrow=shell.querySelector('[data-task-arrow]');if(arrow)arrow.textContent=tasksCollapsed?'‹':'›';
  const badge=shell.querySelector<HTMLElement>('[data-task-badge]');if(badge){badge.hidden=count===0;badge.textContent=String(count);badge.setAttribute('aria-label',`${count} rewards available`);}
  const content=shell.querySelector<HTMLElement>('#daily-tasks-panel');
- if(content){content.hidden=tasksCollapsed;content.inert=tasksCollapsed;if(!tasksCollapsed&&!overlay){const controls=shell.querySelector('.special-controls');content.style.maxHeight=Math.max(120,(controls?.getBoundingClientRect().top??shell.getBoundingClientRect().bottom)-content.getBoundingClientRect().top-28)+'px';}else content.style.removeProperty('max-height');}
+ const controls=shell.querySelector<HTMLElement>('.special-controls');
+ controls?.style.removeProperty('top');controls?.style.removeProperty('bottom');
+ if(content){
+  content.hidden=tasksCollapsed;content.inert=tasksCollapsed;
+  if(!tasksCollapsed&&!overlay){
+   const shellRect=shell.getBoundingClientRect(),controlHeight=controls?.getBoundingClientRect().height??96;
+   content.style.maxHeight=Math.max(120,shellRect.bottom-content.getBoundingClientRect().top-controlHeight-36)+'px';
+   if(controls){controls.style.top=content.getBoundingClientRect().bottom-shellRect.top+20+'px';controls.style.bottom='auto';}
+  }else content.style.removeProperty('max-height');
+ }
  const modes=shell.querySelector<HTMLElement>('.stall-menu-dock');if(modes)modes.inert=overlay&&!tasksCollapsed;
  syncMenu();
 }

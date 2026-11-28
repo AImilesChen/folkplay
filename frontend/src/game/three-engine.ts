@@ -139,12 +139,7 @@ export class ThreeRapierEngine implements GameEngine {
   if(this.round?.mode==='magic'){
    this.held.updateMatrixWorld(true);const bounds=new T.Box3().setFromObject(this.held);let bottom=1;
    for(const x of [bounds.min.x,bounds.max.x])for(const y of [bounds.min.y,bounds.max.y])for(const z of [bounds.min.z,bounds.max.z])bottom=Math.min(bottom,new T.Vector3(x,y,z).project(this.camera).y);
-   let minimumBottom=-.97;
-   if(this.host&&document.documentElement.dataset.gameLayout!=='mobile-landscape'){
-    const controls=this.host.closest('.stall-shell')?.querySelector('.special-controls'),view=this.host.getBoundingClientRect();
-    if(controls&&view.height>0)minimumBottom=Math.max(minimumBottom,1-2*(controls.getBoundingClientRect().top-view.top-12)/view.height);
-   }
-   if(bottom<minimumBottom){const projected=this.held.position.clone().project(this.camera);projected.y+=minimumBottom-bottom;this.held.position.copy(projected.unproject(this.camera));}
+   if(bottom<-.97){const projected=this.held.position.clone().project(this.camera);projected.y+=-.97-bottom;this.held.position.copy(projected.unproject(this.camera));}
   }
  }
  canGrabRing(x:number,y:number):boolean{if(!this.held?.visible||this.active)return false;this.held.updateMatrixWorld(true);const box=new T.Box3().setFromObject(this.held),lo=new T.Vector2(1,1),hi=new T.Vector2(-1,-1);for(const px of [box.min.x,box.max.x])for(const py of [box.min.y,box.max.y])for(const pz of [box.min.z,box.max.z]){const p=new T.Vector3(px,py,pz).project(this.camera);lo.min(new T.Vector2(p.x,p.y));hi.max(new T.Vector2(p.x,p.y));}return x>=lo.x-.08&&x<=hi.x+.08&&y>=lo.y-.10&&y<=hi.y+.10;}
@@ -213,8 +208,7 @@ this.lastInstant=false;this.dismissFeedback();this.held!.visible=false;this.ring
    const frame=composeMarketOverlay(this.camera,aspect,portrait,stallWidth,compact?.32:.26,mobileLandscape);
    if(this.held){
     // These anchors share the CSS ticket center. Portrait puts both tickets below the ring.
-    const controlHeight=overlayShell.querySelector('.special-controls')?.getBoundingClientRect().height??54;
-    const ringY=portrait?1-2*(h-106)/h:mobileLandscape?-.87:1-2*(h-controlHeight-45)/h;
+    const ringY=portrait?1-2*(h-106)/h:-.87;
     this.sizeRing(this.held,1);positionHeldRing(this.held,this.version==='rapier-0.21-v1'?legacyPosition:launchPosition,true,this.camera,compact,{x:0,y:ringY});
     if(portrait)this.held.scale.multiplyScalar(1.2);
     this.held.userData.baseScale=this.held.scale.x;this.heldOrigin.copy(this.held.position);this.aim(this.aimInput);
