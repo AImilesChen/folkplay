@@ -45,7 +45,14 @@ export class ThreeRapierEngine implements GameEngine {
   this.configure(this.settings);this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(host);this.tick(0);await this.ensureWorld();
  }
  configure(settings:Settings):void{this.settings={...settings};if(this.renderer){this.renderer.setPixelRatio(Math.min(devicePixelRatio,settings.quality==='low'?1:1.5));this.renderer.shadowMap.enabled=settings.quality!=='low';this.resize();}if(settings.reduceMotion)this.dismissFeedback();}
- configureRound(round:Round|null):void{this.round=round;if(round?.mode!=='magic')delete this.aimInput.ringScale;this.desired=round?.status==='active'?(round.physicsVersion??'rapier-0.21-v1'):PHYSICS_VERSION;if(this.host&&!this.active&&this.version!==this.desired)void this.ensureWorld().catch(()=>this.listener());else {this.syncCrown();this.syncCleared();this.syncRingTrail();}}
+ configureRound(round:Round|null):void{
+  // Closed rounds remain in the score record, but never restore their scene objects.
+  const next=round?.status==='active'?round:null,changed=next?.id!==this.round?.id;
+  this.round=next;if(next?.mode!=='magic')delete this.aimInput.ringScale;
+  if(!this.active&&(!next||changed)){if(this.ring)this.ring.visible=false;this.extraRings.forEach(r=>{r.visible=false;});this.dismissFeedback();if(this.host)this.host.dataset.activeRings='0';}
+  this.desired=next?(next.physicsVersion??'rapier-0.21-v1'):PHYSICS_VERSION;
+  if(this.host&&!this.active&&this.version!==this.desired)void this.ensureWorld().catch(()=>this.listener());else {this.syncCrown();this.syncCleared();this.syncRingTrail();}
+ }
  private syncRingTrail():void{
   const r=this.round,landings=r?.landedRings??[];
   this.ringTrail?.sync(r?.id??'',landings,Math.max(0,(r?.throws??0)-(r?.pendingShot?(r.mode==='shower'?10:1):0)-landings.length));
