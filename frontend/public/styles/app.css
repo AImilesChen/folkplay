@@ -728,3 +728,58 @@ html[data-game-layout="mobile-landscape"] .task-dock{top:calc(var(--game-top-gap
 html[data-game-layout="mobile-landscape"] .tasks-overlay.tasks-open .task-dock{bottom:max(8px,env(safe-area-inset-bottom))}
 html[data-game-layout="mobile-landscape"] .tasks-overlay.tasks-open .special-controls,html[data-game-layout="mobile-landscape"] body:has(.platform-nav.nav-open) .special-controls{visibility:hidden}
 @media(max-width:680px){html[data-game-layout="mobile-landscape"] .game-shell.stall-shell .market-hud{grid-template-columns:36px minmax(0,1fr) 160px;gap:2px}html[data-game-layout="mobile-landscape"] .stall-shell .market-tools button{width:40px;min-width:40px}html[data-game-layout="mobile-landscape"] .game-shell.stall-shell .market-hud>.market-stats{gap:4px;padding:0}html[data-game-layout="mobile-landscape"] .market-stats .stat strong{font-size:14px}html[data-game-layout="mobile-landscape"] .market-stats .stat-icon{width:17px;height:17px}}
+
+/* Accepted reward-board concept: narrow red sign, readable ivory task list. */
+.game-shell.stall-shell .task-dock{width:260px}
+.task-panel{border:3px solid #c39943;border-radius:20px;background:linear-gradient(105deg,#fff2d6,#f9e4b9);color:#342613;box-shadow:inset 0 0 0 2px #fff4cc,0 0 0 1px #8c291d,0 8px 24px #10080599;scrollbar-color:#b5843d #f4dfb5}
+.task-panel .task-panel-head{padding:14px 10px 14px 44px;gap:6px;background:url('/assets/game/menu/reward-flower.svg') 3px 4px/44px 44px no-repeat,linear-gradient(120deg,#b72c1c,#790f10);border-bottom:2px solid #c39943;border-radius:15px 15px 0 0;min-height:64px}
+.task-panel .task-panel-head h2{font:700 23px/1.15 Georgia,serif;color:#ffe5a5;text-shadow:0 2px #581509}
+.task-panel .task-panel-close{width:32px;height:32px;min-height:32px;border:1px solid #dfb46170;color:#ffe2a1;background:#680d0c33;font-size:23px}
+.task-panel .daily-task-list{padding:0 10px;gap:0}
+.task-panel .daily-task{grid-template-columns:30px minmax(0,1fr) 33px 48px;gap:6px;min-height:66px;padding:10px 0;border:0;border-bottom:1px solid #bb8d4a77;border-radius:0;background:transparent}
+.task-panel .daily-task.is-ready{background:linear-gradient(90deg,#efd09144,transparent);border-bottom:1px solid #bb8d4a77}
+.task-panel .daily-task h3{font:600 13px/1.35 var(--font-ui);color:#382513}
+.task-panel .daily-task .daily-task-progress{font-size:12px;color:#725432;margin-top:4px}
+.task-panel .daily-task progress{height:3px;margin-top:4px;accent-color:#a6742b}
+.task-panel .task-coins{font-size:17px;color:#664517;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+.task-panel .daily-task .daily-task-art{display:grid;place-items:center;width:30px;height:30px;border:1px solid #b88530;border-radius:50%;box-shadow:inset 0 1px 2px #fff8,0 2px 3px #82532545;color:#fff1b9}
+.task-panel .daily-task .daily-task-art svg{width:21px;height:21px;filter:drop-shadow(0 1px 1px #0004)}
+[data-task-id="checkin"] .daily-task-art{background:linear-gradient(#d99a30,#b5341d)}
+[data-task-id="throws-10"] .daily-task-art{background:linear-gradient(#4392d9,#205aa0)}
+[data-task-id="rounds-1"] .daily-task-art{background:linear-gradient(#efb93b,#a66b0b)}
+[data-task-id="rounds-2"] .daily-task-art{background:linear-gradient(#a065be,#68409b)}
+[data-task-id="share"] .daily-task-art{background:linear-gradient(#37998d,#126052)}
+.task-panel .daily-task-reward{display:flex;justify-content:flex-end;align-items:center}
+.task-panel .task-claim.button{min-width:44px;min-height:34px;padding:5px 4px;font-size:12px;border:1px solid #b99343;border-radius:10px;background:linear-gradient(#296249,#123d2b);box-shadow:inset 0 1px #ffffff36,0 2px 3px #865d2333;color:#fff0c0}
+.task-panel .is-ready .task-claim.button{background:linear-gradient(#f6cf75,#dfa642);color:#4a2b0a;border-color:#b88030}
+.task-panel .daily-task.is-claimed .daily-task-art,.task-panel .daily-task.is-claimed .daily-task-copy,.task-panel .daily-task.is-claimed .daily-task-reward{opacity:1}
+.task-done{display:flex;align-items:center;gap:3px;color:#316744;font-size:12px;font-weight:700;white-space:nowrap}.task-done>span{font-size:17px;line-height:1}
+.task-panel .task-rules-link{min-height:48px;justify-content:center;gap:7px;margin:0;padding:12px 14px;background:url('/assets/game/menu/reward-clouds.svg') bottom/100% 44px no-repeat;font-size:13px;font-weight:600;color:#7e2a19;text-underline-offset:3px}
+.task-panel .task-feedback{color:#5a3c18;border-color:#b78e4755;background:#f5ca6640;font-size:12px}
+
+/* The meter belongs to the throw position; picking up the ring starts a round. */
+.game-shell.stall-shell .special-controls,.game-shell.stall-shell .special-controls.controller-ready{left:50%;right:auto;bottom:12px;transform:translateX(-50%);width:min(430px,calc(100% - 32px));padding:5px 10px;display:grid;grid-template-columns:minmax(72px,auto) minmax(100px,1fr) 44px;align-items:center;gap:12px;border-radius:28px;border:1px solid #c59a4f;background:linear-gradient(#251c13f5,#16120df5);box-shadow:inset 0 0 0 1px #68512e,0 3px 10px #120b0866}
+.game-shell.stall-shell .special-controls .control-status,.game-shell.stall-shell .controller-ready .control-status{grid-column:1;grid-row:1;display:flex;height:44px;gap:6px}
+.game-shell.stall-shell .special-controls .control-status>progress{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+.control-ring-icon{width:26px;height:23px;color:#df96d4;flex:none}
+.game-shell.stall-shell .special-controls .control-counter strong{font-size:18px}.game-shell.stall-shell .special-controls .control-counter small{font-size:12px}
+.game-shell.stall-shell .special-controls .control-counter img{width:22px;height:28px}
+.game-shell.stall-shell .special-controls .power-controls,.game-shell.stall-shell .controller-ready .power-controls{grid-column:2;grid-row:1;display:grid;position:static;height:auto;padding:0;border:0;opacity:1}
+.game-shell.stall-shell .special-controls .power-controls>label{position:static;font-size:12px;line-height:16px;display:flex;justify-content:space-between;pointer-events:auto}
+.game-shell.stall-shell .special-controls .power-controls>#throw-power{position:static;width:100%;height:24px;min-height:24px;margin:0;accent-color:#e4ad46}
+.game-shell.stall-shell .special-controls .control-pause{grid-column:3;grid-row:1;width:44px;height:44px;min-height:44px;padding:0;border:0;background:none;box-shadow:none}
+.game-shell.stall-shell .special-controls.controller-magic{width:min(600px,calc(100% - 32px));grid-template-columns:auto minmax(100px,1fr) 190px 44px}
+.game-shell.stall-shell .controller-magic .control-pause{grid-column:4}
+.game-shell.stall-shell .special-controls .size-controls{grid-column:3;grid-row:1;gap:3px;border:0}
+.game-shell.stall-shell .special-controls .size-controls .control-key{flex-basis:32px;width:32px;background:none;border:0;box-shadow:none}
+.game-shell.stall-shell .special-controls .size-track{display:flex;align-items:center;gap:5px}
+.game-shell.stall-shell .special-controls .size-track input{width:70px;min-height:32px}
+html[data-game-layout="mobile-landscape"] .game-shell.stall-shell .task-dock{width:260px;max-width:calc(100vw - 24px)}
+html[data-game-layout="mobile-landscape"] .task-panel .task-claim.button{min-height:44px}
+html[data-game-layout="mobile-landscape"] .game-shell.stall-shell .special-controls,html[data-game-layout="mobile-landscape"] .game-shell.stall-shell .special-controls.controller-ready{left:auto;right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));transform:none;width:210px;grid-template-columns:minmax(0,1fr) 44px;gap:0 6px;padding:4px 8px;border-radius:18px}
+html[data-game-layout="mobile-landscape"] .game-shell.stall-shell .special-controls .control-pause{grid-column:2;grid-row:1}
+html[data-game-layout="mobile-landscape"] .game-shell.stall-shell .special-controls .power-controls{grid-column:1/-1;grid-row:2;display:grid}
+html[data-game-layout="mobile-landscape"] .game-shell.stall-shell .special-controls .power-controls>#throw-power{height:28px;min-height:28px}
+html[data-game-layout="mobile-landscape"] .game-shell.stall-shell .special-controls .size-controls{grid-column:1/-1;grid-row:3}
+html[data-game-layout="mobile-landscape"] .game-shell.stall-shell .special-controls .size-track{flex:1}
+html[data-game-layout="mobile-landscape"] .game-shell.stall-shell .special-controls .size-track input{width:100%;min-height:40px}

@@ -49,7 +49,9 @@ test('both exchange tickets stay available during a round while older physics is
  assert.equal(state.round.pendingThrow.physicsVersion,'rapier-0.21-v10');
  assert(validProgress(state));
  page=renderPage('/__dev/game/v11/',state);
- assert.match(page,/data-action="classic-intro"/);
+ assert.doesNotMatch(page,/data-action="classic-intro"/);
+ assert.match(page,/aria-label="Pause game"/);
+ assert.match(page,/id="throw-power"/);
  assert.match(page,/data-action="quick-pack:rings-20"/);
  assert.match(page,/data-action="quick-pack:rings-100"/);
  assert.match(page,/data-stat="inventory">80</);
