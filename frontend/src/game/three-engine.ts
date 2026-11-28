@@ -28,6 +28,13 @@ export class ThreeRapierEngine implements GameEngine {
  private catchListener:(event:CatchConfirmation)=>void=()=>{};private lastInstant=false;
  onCatch(listener:(event:CatchConfirmation)=>void){this.catchListener=listener;return ()=>{this.catchListener=()=>{};};}
  captureInput(input:ThrowInput):ThrowInput{return this.version==='rapier-0.21-v11'?{...input,experience:2,catchRule:3,...(this.actor instanceof SpriteVendorActor?{vendorMotion:this.settings.reduceMotion?{from:0,to:0}:this.actor.motionInput}:{})}:input;}
+ captureFrame():HTMLCanvasElement{
+  if(!this.renderer||!this.version||this.loading||this.lost||this.disposed)throw new Error('Wait for the game to finish loading, then retry.');
+  // Copy immediately after drawing; no persistent WebGL drawing buffer is needed.
+  this.renderer.render(this.scene,this.camera);
+  const frame=document.createElement('canvas');frame.width=this.renderer.domElement.width;frame.height=this.renderer.domElement.height;
+  const ctx=frame.getContext('2d');if(!ctx)throw new Error('Screenshot export is unavailable.');ctx.drawImage(this.renderer.domElement,0,0);return frame;
+ }
  private sizeRing(mesh:T.Mesh,scale:number,thin=true):void{const key=scale.toFixed(2)+thin;if(mesh.userData.shape===key)return;mesh.geometry.dispose();const shape=ringShape(scale,thin);mesh.geometry=new T.TorusGeometry(shape.radius,shape.tube,12,64);mesh.userData.shape=key;}
  private renderer:T.WebGLRenderer|null=null;private scene=new T.Scene();private camera:T.PerspectiveCamera|T.OrthographicCamera=new T.PerspectiveCamera(43,1,.02,60);private host:HTMLElement|null=null;private observer:ResizeObserver|null=null;
  private settings:Settings={sound:true,volume:70,subtitles:true,quality:'auto',reduceMotion:false};private round:Round|null=null;private listener:()=>void=()=>{};

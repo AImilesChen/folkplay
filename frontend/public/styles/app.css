@@ -632,14 +632,15 @@ html[data-game-layout="mobile-landscape"] .task-dock{top:var(--game-top-gap);rig
 @media(prefers-reduced-motion:reduce){.reward-added{animation:none}}
 
 /* Phone-only chrome. Desktop dimensions and world framing remain unchanged. */
-/* Rewards use a warm floating card, distinct from the green game controller. */
-.task-panel{border:1px solid #a98650;border-radius:18px;background:linear-gradient(155deg,#382b20,#211b16);color:#f4e4c6;box-shadow:0 14px 30px #080604aa,0 0 0 5px #17110c55;scrollbar-color:#b79960 #30251b}
-.task-panel-head{gap:8px;padding:12px;background:#33271e;border-bottom:1px solid #ad8d4b40}
+/* Rewards echo the illustrated mode cards, with an independent gold frame. */
+.task-panel{border:3px solid #c69c51;border-radius:18px;background:radial-gradient(ellipse at top,#254d3d,#0b2924 80%);color:#f4e4c6;box-shadow:inset 0 0 0 2px #152f27,inset 0 0 0 3px #d1b06b,0 14px 30px #080604aa,0 0 0 4px #17110c55;scrollbar-color:#b79960 #173a30}
+.task-panel-head{gap:8px;padding:18px 14px 12px;background:url('/assets/game/menu/reward-flower.svg') left top/39px 39px no-repeat,url('/assets/game/menu/reward-flower.svg') right top/39px 39px no-repeat,#15372c;border-bottom:1px solid #ad8d4b60}
 .task-panel-head>svg{width:22px;height:22px;flex:none;color:#edc878}
+.task-panel .task-panel-head{padding-left:34px}.task-panel .task-panel-head>svg{display:none}
 .task-panel-head h2{flex:1;margin:0;font:700 18px/1.2 var(--font-display,var(--font-ui));color:#ffe1a1}
 .task-panel-close{display:grid;place-items:center;width:32px;height:32px;flex:none;padding:0;border:0;border-radius:50%;background:#ffffff0a;color:#dbc9aa;font-size:22px;cursor:pointer}
 .task-panel .daily-task-list{padding:8px;gap:6px}
-.task-panel .daily-task{grid-template-columns:22px minmax(0,1fr) 50px;min-height:66px;padding:8px 6px;gap:6px;border:1px solid #b4986330;border-radius:10px;background:#ffffff04}
+.task-panel .daily-task{grid-template-columns:22px minmax(0,1fr) 50px;min-height:66px;padding:8px 6px;gap:6px;border:1px solid #c2a25a55;border-radius:10px;background:#071f1880}
 .task-panel .daily-task.is-ready{background:#a8792520;border-color:#d9ac5a60}
 .task-panel .daily-task h3{font-size:12px;line-height:1.3;color:#f6e7cb}
 .task-panel .daily-task-art{width:22px;color:#c8a76b}.task-panel .daily-task-art svg{width:21px;height:21px}
@@ -651,7 +652,20 @@ html[data-game-layout="mobile-landscape"] .task-dock{top:var(--game-top-gap);rig
 .task-completed{margin:4px 12px 0;border-top:1px solid #a58b5930;padding-top:9px;color:#b7ae97;font-size:11px}
 .task-completed summary{display:flex;justify-content:space-between;align-items:center;min-height:32px;cursor:pointer}.task-completed summary::before{content:'▸';margin-right:6px}.task-completed[open] summary::before{content:'▾'}.task-completed summary span{margin-left:auto;font-size:10px;color:#b7b997}
 .task-completed-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px;font-size:11px;color:#a9a28f}.task-completed-row strong{font-size:10px;color:#b7b997;white-space:nowrap}
-.task-panel .task-round-help{margin:0 12px;padding:2px 0 10px;font-size:10px;color:#c0b398}.task-panel .task-round-help summary{min-height:32px;display:list-item;align-content:center;color:#c0b398}.task-panel .task-round-help p{line-height:1.55}
+.task-panel .task-round-help{margin:0 12px;padding:2px 0 16px;font-size:10px;color:#c0b398}.task-panel .task-round-help summary{min-height:32px;display:list-item;align-content:center;color:#c0b398}.task-panel .task-round-help p{line-height:1.55}
+.share-image-preview{margin:0 0 14px;border:1px solid #bc9956;border-radius:12px;overflow:hidden;background:#102a22}.share-image-preview img{display:block;width:100%;max-height:320px;object-fit:contain;background:#102a22}.share-image-preview figcaption{padding:7px 10px;font-size:11px;color:#d7c391;text-align:center}.share-image-wait{display:grid;place-items:center;gap:14px;min-height:190px;padding:20px;border:1px dashed #a1844e;border-radius:12px;text-align:center;color:#dbc693}.share-reward-rules{margin-top:12px;color:#bcb79b;font-size:11px;line-height:1.5}.share-reward-rules summary{cursor:pointer;min-height:32px}.share-reward-rules p{font-size:11px}
+.live-dialog[data-modal="share"] .panel.game-panel{width:min(680px,calc(100vw - 32px))}
+html[data-game-layout="mobile-landscape"] .live-dialog[data-modal="share"] .panel.game-panel{width:min(680px,100%)}
+html[data-game-layout="mobile-landscape"] .share-image-preview img{max-height:150px}
+html[data-game-layout="mobile-landscape"] .live-dialog[data-modal="share"] .panel-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px;align-content:start}
+html[data-game-layout="mobile-landscape"] .share-image-preview,html[data-game-layout="mobile-landscape"] .share-image-wait{grid-column:1;grid-row:1/6;align-self:start;margin:0}
+html[data-game-layout="mobile-landscape"] .share-image-preview figcaption{font-size:9px;padding:5px}
+html[data-game-layout="mobile-landscape"] .live-dialog[data-modal="share"] .panel-body>p,html[data-game-layout="mobile-landscape"] .share-options,html[data-game-layout="mobile-landscape"] .share-post-check,html[data-game-layout="mobile-landscape"] .share-reward-rules{grid-column:2;margin:0}
+html[data-game-layout="mobile-landscape"] .share-options{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+html[data-game-layout="mobile-landscape"] .share-options .button{font-size:10px;min-height:40px;padding:5px}
+html[data-game-layout="mobile-landscape"] .share-options [data-action="share-copy"]{grid-column:1/-1;min-height:32px}
+html[data-game-layout="mobile-landscape"] .live-dialog[data-modal="share"] .safe-note,html[data-game-layout="mobile-landscape"] .share-post-check{font-size:10px;line-height:1.35}
+html[data-game-layout="mobile-landscape"] .share-reward-rules summary{min-height:26px}
 .tasks-all-done{margin:16px 0;padding:10px;text-align:center;color:#dfd6b8;font-size:13px}
 .tasks-overlay .task-panel{flex:0 1 auto;max-height:100%}
 @media(max-width:900px),(max-height:650px){.task-panel .task-claim.button{min-height:44px}.task-panel-close{width:44px;height:44px}.task-completed summary,.task-panel .task-round-help summary{min-height:44px}}

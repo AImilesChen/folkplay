@@ -14,6 +14,7 @@ export interface GameEngine {
  aim?(input:ThrowInput):void;
  canGrabRing?(x:number,y:number):boolean;
  captureInput?(input:ThrowInput):ThrowInput;
+ captureFrame?():HTMLCanvasElement;
  onCatch?(listener:(event:CatchConfirmation)=>void):()=>void;
  setSpeaking?(active:boolean,readMouth?:()=>number):void;
  setPaused?(paused:boolean):void;
@@ -37,6 +38,7 @@ export class LiveGameEngine implements GameEngine {
  aim(input:ThrowInput):void{this.actual?.aim?.(input);}
  canGrabRing(x:number,y:number):boolean{return this.actual?.canGrabRing?.(x,y)??true;}
  captureInput(input:ThrowInput):ThrowInput{return this.actual?.captureInput?.(input)??input;}
+ captureFrame():HTMLCanvasElement{if(!this.actual?.captureFrame)throw new Error('Wait for the game to finish loading, then retry.');return this.actual.captureFrame();}
  onCatch(listener:(event:CatchConfirmation)=>void):()=>void{this.catchListener=listener;this.actual?.onCatch?.(listener);return ()=>{this.catchListener=()=>{};this.actual?.onCatch?.(()=>{});};}
  setSpeaking(active:boolean,readMouth?:()=>number):void{this.speech={active,readMouth};this.actual?.setSpeaking?.(active,readMouth);}
  setPaused(paused:boolean):void{this.paused=paused;this.actual?.setPaused?.(paused);}

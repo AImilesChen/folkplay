@@ -1,4 +1,5 @@
 import {dragAim} from './game/launch.js';
+import {createGameShareImage,imageShareData,canShareImage} from './share-image.js';
 import {gameLayout,blocksGameInput,mobileTouchDevice} from './game/device-layout.js';
 import type {GameLayout} from './game/device-layout.js';
 import {renderPage,button,escapeHTML,href,SPECIAL_MODES,MobileOrientationPrompt,ScoreResult,ScoreHistory} from './components.js';
@@ -63,6 +64,18 @@ let tasksCollapsed=innerWidth<1500||deviceLayout.startsWith('mobile-');
 try{const saved=localStorage.getItem(taskPreferenceKey);if(saved==='true'||saved==='false')tasksCollapsed=saved==='true';}catch{/* Keep the responsive default. */}
 if(deviceLayout.startsWith('mobile-'))tasksCollapsed=true;
 let shareConfirmed=false;
+let shareFile:File|null=null,sharePreview='',shareError='',sharePreparing=false,shareRequest=0;
+async function prepareShareImage():Promise<void>{
+ if(sharePreparing)return;
+ const request=++shareRequest;sharePreparing=true;shareError='';shareFile=null;shareConfirmed=false;
+ if(sharePreview)URL.revokeObjectURL(sharePreview);sharePreview='';if(modal==='share')renderModal();
+ try{
+  const frame=engine.captureFrame?.();if(!frame)throw new Error('Open the game and wait for it to load, then retry.');
+  const round=state().round,file=await createGameShareImage(frame,MODE_LABELS[round?.mode??'classic'],round?.score??0);
+  if(request!==shareRequest)return;shareFile=file;sharePreview=URL.createObjectURL(file);
+ }catch(error){shareError=error instanceof Error?error.message:'The screenshot could not be prepared.';}
+ finally{if(request===shareRequest){sharePreparing=false;if(modal==='share')renderModal();}}
+}
 let cancelGesture=()=>{dragging=null;};
 const orientationDialog=document.createElement('dialog');
 orientationDialog.id='mobile-orientation';orientationDialog.className='orientation-gate';
@@ -184,6 +197,7 @@ function openModal(name:string,trigger=''):void {
  // The orientation prompt stays above saved-round and settings dialogs.
  if(orientationDialog.open){orientationDialog.close();orientationDialog.showModal();}
  queueMicrotask(()=>{if(!orientationDialog.open)dialog.querySelector<HTMLElement>('[data-initial-focus],.panel-head h2')?.focus();});
+ if(name==='share')void prepareShareImage();
 }
 function panel(title:string,body:string,actions='',wide=false):void {
  const active=document.activeElement as HTMLElement|null;const activeId=active?.id;
@@ -254,8 +268,9 @@ function renderModal():void {
   panel('Your daily coins',`<div class="eyebrow">UTC day ${day.day} · Up to ${DAILY_COIN_MAX} coins</div>${tasks}<p class="safe-note">${CLASSIC_COMPLETION} Each reward can be claimed once per UTC day. Sharing is self-confirmed, without checking the social post.</p>${success?`<p class="inline-status" role="status">${escapeHTML(success)}</p>`:''}`,button('Back to the stall','close','primary',disabled),true);return;
  }
  if(modal==='share'){
-  const day=dailyAt(s,Date.now()),claimed=!!day.shareClaimed;
-  panel('Share & earn 30 coins',`<div class="share-reward-hero" aria-hidden="true"><span>↗</span><strong>+${RULES.coins.dailyShare}<small>coins</small></strong></div><p>Share TAOQUAN on a social platform. Return here after publishing to claim your daily reward.</p><label class="share-link-label" for="game-share-link">Game link</label><input id="game-share-link" class="share-link-input" readonly value="${GAME_SHARE.url}"><div class="share-options">${typeof navigator.share==='function'?button('Share with your device','share-device','primary',disabled||claimed):''}${button('Copy game link','share-copy','',disabled||claimed)}</div>${claimed?'<p class="inline-status" role="status">Sharing reward claimed today. Come back next UTC day.</p>':`<label class="share-post-check"><input id="share-post-confirm" type="checkbox"${shareConfirmed?' checked':''}${!day.shareStarted?' disabled':''}> I posted this game on a social platform.</label>`}<p class="safe-note">This reward uses your own confirmation. We do not verify social posts. Opening a share window or copying the link does not automatically award coins. Once per UTC day, saved in this browser.</p>${success?`<p class="inline-status" role="status">${escapeHTML(success)}</p>`:''}`,button('Back to the stall','close')+button(claimed?'Claimed today':'I shared · Claim 30 coins','claim-share','primary',disabled||claimed||!day.shareStarted||!shareConfirmed));return;
+  const day=dailyAt(s,Date.now()),claimed=!!day.shareClaimed,ready=!!shareFile&&!sharePreparing;
+  const preview=sharePreview?`<figure class="share-image-preview"><img src="${sharePreview}" alt="Your current TAOQUAN game screenshot with confirmed points and folkplay.org"><figcaption>Your game · Ready to share</figcaption></figure>`:`<div class="share-image-wait" role="status">${sharePreparing?'Preparing your game screenshot…':escapeHTML(shareError||'Preparing your game screenshot…')}${shareError?button('Retry screenshot','share-refresh'):''}</div>`;
+  panel('Share your game',`${preview}<div class="share-options">${shareFile&&canShareImage(shareFile)?button('Share screenshot','share-device','primary',disabled||claimed||!ready):''}${button('Save screenshot','share-download','primary',disabled||claimed||!ready)}${button('Copy game link','share-copy','',disabled||claimed)}</div><p class="safe-note">Post the screenshot with ${GAME_SHARE.url} on your social platform. ${shareFile&&!canShareImage(shareFile)?'Save the image first, then attach it to your post.':''}</p>${claimed?'<p class="inline-status" role="status">Sharing reward claimed today.</p>':`<label class="share-post-check"><input id="share-post-confirm" type="checkbox"${shareConfirmed?' checked':''}${!day.shareStarted||!ready?' disabled':''}> I posted this screenshot on social media.</label><details class="share-reward-rules"><summary>Reward rules</summary><p>Confirm after posting to claim 30 coins, once per UTC day. We do not verify social posts. Saving an image or opening Share does not award coins.</p></details>`}${success?`<p class="inline-status" role="status">${escapeHTML(success)}</p>`:''}`,button('Back to game','close')+button(claimed?'Claimed today':'Claim 30 coins','claim-share','primary',disabled||claimed||!ready||!day.shareStarted||!shareConfirmed));return;
  }
  if(modal==='settings'){
   const fullscreen=button(document.body.classList.contains('game-expanded')?'Exit full screen':'Full screen','fullscreen');
@@ -384,17 +399,23 @@ async function dispatch(action:string):Promise<void> {
  if(action==='claim-login'){if(requireAge())await transact({type:'login'},()=>{success='50 check-in coins added.';analytics.event('daily_reward_claimed',{count:50});if(modal)announce(success);else taskRewardFeedback(success);});return;}
  if(action.startsWith('mission:')){if(requireAge())await transact({type:'mission',mission:action.slice(8)},()=>{success='Task reward added to your coins.';if(modal)announce(success);else taskRewardFeedback(success);});return;}
  if(action==='share'){if(requireAge('share')){shareConfirmed=false;success='';openModal('share',action);}return;}
+ if(action==='share-refresh'){if(requireAge('share'))void prepareShareImage();return;}
  if(action==='share-copy'){
   if(!requireAge('share'))return;
-  try{await navigator.clipboard.writeText(GAME_SHARE.url);await transact({type:'share-start'},()=>{success='Link copied. Post it on a social platform, then confirm below.';announce(success);});}catch{toast('Copy could not start. Use your device share option, or try again.');}return;
+  try{await navigator.clipboard.writeText(GAME_SHARE.url);success='Link copied. Attach the game screenshot to your post.';renderModal();announce(success);}catch{toast('Copy is unavailable. The website address is printed on the screenshot.');}return;
+ }
+ if(action==='share-download'){
+  if(!requireAge('share')||!shareFile||!sharePreview||sharePreparing)return;
+  const link=document.createElement('a');link.href=sharePreview;link.download=shareFile.name;document.body.append(link);link.click();link.remove();
+  await transact({type:'share-start'},()=>{success='Image ready to save. Post it on social media, then confirm below.';announce(success);});return;
  }
  if(action==='share-device'){
-  if(!requireAge('share'))return;
-  if(typeof navigator.share!=='function'){toast('Use Copy game link, then post it on a social platform.');return;}
-  try{await navigator.share(GAME_SHARE);await transact({type:'share-start'},()=>{success='After publishing on a social platform, confirm below to claim your coins.';announce(success);});}catch(error){if(!(error instanceof DOMException&&error.name==='AbortError'))toast('Sharing could not open. Try copying the game link instead.');}return;
+  if(!requireAge('share')||!shareFile||sharePreparing)return;
+  if(!canShareImage(shareFile)){toast('Save the screenshot, then attach it to your social post.');return;}
+  try{await navigator.share(imageShareData(shareFile));await transact({type:'share-start'},()=>{success='After posting the screenshot, confirm below to claim your coins.';announce(success);});}catch(error){if(!(error instanceof DOMException&&error.name==='AbortError')){success='Image sharing could not open. Save the screenshot and attach it to your post.';renderModal();announce(success);}}return;
  }
  if(action==='claim-share'){
-  if(!shareConfirmed){toast('Confirm that you posted the game on social media first.');return;}
+  if(!shareConfirmed||!shareFile){toast('Prepare and post your game screenshot, then confirm below.');return;}
   if(requireAge('share'))await transact({type:'share-claim',confirmed:true},()=>{success='30 sharing coins added. Your daily sharing reward is claimed.';announce(success);analytics.event('daily_reward_claimed',{count:30});});return;
  }
  if(action==='classic'){await startMode(action);return;}
@@ -550,7 +571,7 @@ touchPointer.addEventListener('change',syncDeviceLayout);
 window.addEventListener('storage',e=>{if(e.key===progressKey&&!busy&&!store.pending){try{store.query();repaint();if(modal)renderModal();toast('Progress updated from another tab.');}catch{success='Progress could not be read from another tab.';openModal('save-error');}}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){syncGamePause();cancelGesture();pageWasHidden=true;vendorFeedback.dismiss();void audio?.suspend();}else{syncDeviceLayout();const day=new Date().toISOString().slice(0,10);if(day!==currentDay){currentDay=day;shareConfirmed=false;repaint();if(modal==='daily'||modal==='share')renderModal();}if(pageWasHidden&&isGame()&&isExpired(state().round,Date.now()))openModal('expired');pageWasHidden=false;}});
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)document.body.classList.remove('game-expanded');});
-window.addEventListener('pagehide',()=>{dragging=null;vendorFeedback.dispose();unsubscribeEngine();engine.dispose();});
+window.addEventListener('pagehide',()=>{if(sharePreview)URL.revokeObjectURL(sharePreview);shareRequest++;dragging=null;vendorFeedback.dispose();unsubscribeEngine();engine.dispose();});
 try{const saved=localStorage.getItem('folkplay.analytics-choice');if(saved==='accepted'||saved==='rejected')analytics.setConsent(saved);}catch{/* Default remains unset and no tracker loads. */}
 document.addEventListener('input',e=>{const el=e.target as HTMLInputElement;if(el.id==='ring-size')resizeMagicRing(Number(el.value));if(el.id==='throw-power'){if(inputBlocked()||state().round?.pendingShot||dialog.open)return;aim={...aim,power:Number(el.value)/100};refreshAim();}});
 const hadActive=state().round?.status==='active';
