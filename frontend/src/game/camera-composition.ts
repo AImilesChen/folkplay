@@ -14,9 +14,9 @@ export function composeCompactStall(camera:T.OrthographicCamera,aspect:number,ma
 }
 
 /** Center the stall on screen in both menu states. */
-export function composeMarketOverlay(camera:T.OrthographicCamera,aspect:number,portrait:boolean,stallWidth:number,depthPitch:number){
+export function composeMarketOverlay(camera:T.OrthographicCamera,aspect:number,portrait:boolean,stallWidth:number,depthPitch:number,mobileLandscape=false){
  const sideAllowance=portrait?0:.05;
- const width=Math.max(stallWidth+sideAllowance,aspect*2.70);
+ const width=Math.max(stallWidth+sideAllowance,aspect*(mobileLandscape?2.45:2.70));
  const height=width/aspect;
  const target=new T.Vector3(0,portrait?.42:.45,-.1);
  const distance=6;

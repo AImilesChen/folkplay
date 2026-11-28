@@ -1,6 +1,14 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {gameLayout,blocksGameInput} from '../.compiled/game/device-layout.js';
+import {gameLayout,blocksGameInput,mobileTouchDevice} from '../.compiled/game/device-layout.js';
+
+test('phone pointer fallback does not reclassify desktop touch laptops',()=>{
+ assert.equal(mobileTouchDevice(false,5,'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'),true);
+ assert.equal(mobileTouchDevice(false,5,'Mozilla/5.0 (Linux; Android 15)'),true);
+ assert.equal(mobileTouchDevice(false,10,'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'),false);
+ assert.equal(mobileTouchDevice(false,0,'Mozilla/5.0 (iPhone)'),false);
+ assert.equal(mobileTouchDevice(true,5,'Mozilla/5.0'),true);
+});
 
 test('touch phones rotate between guidance and landscape play without treating a narrow desktop as a phone',()=>{
  assert.equal(gameLayout(390,844,true),'mobile-portrait');

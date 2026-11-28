@@ -37,6 +37,7 @@ export function GameHud(s:Progress,stallMenu=false):string {
   <div class="market-tools">
    <button type="button" data-action="sound" aria-label="Sound ${s.settings.sound?'on':'off'}" aria-pressed="${s.settings.sound}" title="Sound"><span class="sound-glyph" aria-hidden="true"></span></button>
    <button type="button" data-action="settings" aria-label="Settings" title="Settings"><span aria-hidden="true">⚙</span></button>
+   <button type="button" class="mobile-site-menu" data-action="toggle-site-nav" aria-label="Website menu" aria-expanded="false" aria-controls="platform-links"><span aria-hidden="true">☰</span></button>
   </div>
  </header>`;
  return `<header class="hud"><a class="brand game-brand" href="/" aria-label="TAOQUAN on FolkPlay"><img class="brand-icon" src="/assets/brand/taoquan-icon-64.png" width="24" height="24" alt="">TAOQUAN</a><div class="hud-group">${stat('Coins',s.coins,'coins')}<span class="hud-main-stats mode-tag">${title}</span><span class="hud-main-stats">${stat(isClearing(mode)?'Rings used':'Rings left',rings,'rings')}</span><span class="hud-main-stats">${stat('Score',score,'score')}</span></div><div class="hud-group">${soundControl}${button('Settings','settings','dark')}</div></header><div class="hud-secondary"><span class="mode-tag">${title}</span>${stat(isClearing(mode)?'Rings used':'Rings left',rings,'rings')}${stat('Score',score,'score')}</div>`;

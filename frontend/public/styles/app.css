@@ -630,3 +630,55 @@ html[data-game-layout="mobile-landscape"] .task-dock{top:var(--game-top-gap);rig
 .task-feedback{margin:10px 10px 0;padding:8px 9px;border:1px solid #b99b5260;border-radius:7px;background:#cba24b18;color:#ffe1a1;font-size:10px;line-height:1.45}
 .reward-added{animation:coin-reward-glow .9s ease-out}@keyframes coin-reward-glow{0%,100%{filter:none}35%{filter:drop-shadow(0 0 7px #ffd87d)}}
 @media(prefers-reduced-motion:reduce){.reward-added{animation:none}}
+
+/* Phone-only chrome. Desktop dimensions and world framing remain unchanged. */
+.stall-shell .market-tools .mobile-site-menu{display:none}
+html[data-game-layout="mobile-landscape"]{--site-header-height:0px;background:#211812}
+html[data-game-layout="mobile-landscape"] .page-nav.platform-nav{display:none}
+html[data-game-layout="mobile-landscape"] .page-nav.platform-nav.nav-open{display:block;position:fixed;inset:calc(48px + env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) auto auto;width:min(310px,calc(100vw - 24px));height:auto;min-height:0;padding:8px;border:1px solid #b28b4f;border-radius:12px;background:#241a12f7;z-index:40}
+html[data-game-layout="mobile-landscape"] .platform-nav .brand,html[data-game-layout="mobile-landscape"] .platform-nav .site-nav-toggle{display:none}
+html[data-game-layout="mobile-landscape"] .platform-nav nav{position:static;display:grid;grid-template-columns:1fr;gap:0;padding:0;border:0;background:none;box-shadow:none}
+html[data-game-layout="mobile-landscape"] .platform-nav nav>a,html[data-game-layout="mobile-landscape"] .platform-nav .nav-upcoming{display:flex;align-items:center;min-height:44px;padding:8px 12px;font-size:13px}
+html[data-game-layout="mobile-landscape"] .platform-nav .nav-account{border:0;background:none}
+html[data-game-layout="mobile-landscape"] .game-shell.stall-shell,html[data-game-layout="mobile-landscape"] .platform-nav+.game-shell.stall-shell,html[data-game-layout="mobile-landscape"] body.game-expanded .platform-nav+.game-shell.stall-shell{--page-top-gap:0px;--game-top-gap:calc(48px + env(safe-area-inset-top));--menu-width:124px;--market-left:max(8px,env(safe-area-inset-left));--market-right:max(8px,env(safe-area-inset-right));inset:0;height:100dvh;min-height:0;margin:0;width:100%;max-width:none}
+html[data-game-layout="mobile-landscape"] .game-shell.stall-shell .market-hud{inset:env(safe-area-inset-top) var(--market-right) auto var(--market-left);height:48px;grid-template-columns:44px minmax(0,1fr) 176px;gap:6px}
+html[data-game-layout="mobile-landscape"] .game-shell.stall-shell .market-hud>.market-stats{justify-self:stretch;justify-content:space-evenly;gap:8px;min-height:44px;padding:0 6px;border:0;background:transparent;box-shadow:none;border-radius:0}
+html[data-game-layout="mobile-landscape"] .market-stats .stat-label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+html[data-game-layout="mobile-landscape"] .market-stats .stat strong{font-size:17px;line-height:1}
+html[data-game-layout="mobile-landscape"] .market-stats .stat-icon{width:21px;height:21px}
+html[data-game-layout="mobile-landscape"] .market-stats .coin-plus{display:none}
+html[data-game-layout="mobile-landscape"] .market-coins,html[data-game-layout="mobile-landscape"] .market-score{min-height:44px}
+html[data-game-layout="mobile-landscape"] .market-tools{gap:0;align-items:center;pointer-events:auto}
+html[data-game-layout="mobile-landscape"] .stall-shell .market-tools button,html[data-game-layout="mobile-landscape"] .stall-shell .market-tools .mobile-site-menu{display:grid;place-items:center;width:44px;min-width:44px;height:44px;min-height:44px;padding:0;border:0;border-radius:9px;background:transparent;box-shadow:none;font-size:22px}
+html[data-game-layout="mobile-landscape"] .game-shell.stall-shell .market-hud .market-tools .task-toggle{position:relative;width:44px;min-width:44px;max-width:44px;justify-content:center;gap:0}
+html[data-game-layout="mobile-landscape"] .market-tools .task-toggle>svg{width:23px;height:23px}
+html[data-game-layout="mobile-landscape"] .market-tools [data-task-toggle-label],html[data-game-layout="mobile-landscape"] .market-tools [data-task-arrow]{display:none}
+html[data-game-layout="mobile-landscape"] .market-tools .task-badge{position:absolute;top:0;right:0;min-width:15px;height:15px;font-size:9px;padding:0 3px;background:#bd3021;color:#fff3d4}
+html[data-game-layout="mobile-landscape"] .stall-menu-dock,html[data-game-layout="mobile-landscape"] .stall-shell.menu-collapsed .stall-menu-dock{top:calc(var(--game-top-gap) + 6px);width:var(--menu-width)}
+html[data-game-layout="mobile-landscape"] .menu-toggle,html[data-game-layout="mobile-landscape"] .stall-shell.menu-collapsed .menu-toggle{width:88px;min-height:44px;padding:6px 10px;border-radius:22px;font-size:12px}
+html[data-game-layout="mobile-landscape"] .stall-menu-content{max-height:calc(100dvh - var(--game-top-gap) - 60px - env(safe-area-inset-bottom));padding:5px;gap:5px;border-radius:12px;background:linear-gradient(#203d32f5,#122b24f5)}
+html[data-game-layout="mobile-landscape"] .stall-menu-dock .stall-modes{gap:5px}
+html[data-game-layout="mobile-landscape"] .illustrated-mode{border-radius:8px;flex:none}
+html[data-game-layout="mobile-landscape"] .stall-menu-dock .stall-pack{min-height:44px;padding:4px 2px;gap:3px;font-size:9px;white-space:nowrap}
+html[data-game-layout="mobile-landscape"] .stall-menu-dock .ticket-cost,html[data-game-layout="mobile-landscape"] .stall-menu-dock .stall-pack strong{font-size:9px}
+html[data-game-layout="mobile-landscape"] .stall-menu-dock .classic-entry{min-height:44px;font-size:10px}
+html[data-game-layout="mobile-landscape"] .special-controls{width:174px;right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));padding:4px 7px;gap:0;border-radius:18px}
+html[data-game-layout="mobile-landscape"] .special-controls .control-status{height:36px;gap:4px}
+html[data-game-layout="mobile-landscape"] .special-controls .control-key{width:44px;min-height:44px;height:44px;flex-basis:44px;font-size:23px;background:none;border:0;box-shadow:none}
+html[data-game-layout="mobile-landscape"] .special-controls .control-counter img{width:20px;height:24px}
+html[data-game-layout="mobile-landscape"] .special-controls .control-counter strong{font-size:17px}
+html[data-game-layout="mobile-landscape"] .special-controls .control-counter small{font-size:10px}
+html[data-game-layout="mobile-landscape"] .special-controls .power-controls{position:relative;height:30px;padding:0;display:block}
+html[data-game-layout="mobile-landscape"] .power-controls>label:first-child{position:absolute;inset:7px 0 auto;font-size:9px;line-height:14px;pointer-events:none}
+html[data-game-layout="mobile-landscape"] .special-controls .power-controls>#throw-power{position:absolute;inset:-6px 24px auto 32px;width:calc(100% - 56px);height:44px;min-height:44px;margin:0;cursor:pointer}
+html[data-game-layout="mobile-landscape"] .controller-ready{width:148px;padding:3px 6px;border-radius:26px}
+html[data-game-layout="mobile-landscape"] .controller-ready .control-status{height:44px}
+html[data-game-layout="mobile-landscape"] .controller-ready .power-controls{display:none}
+html[data-game-layout="mobile-landscape"] .special-controls .controller-start{min-height:40px;min-width:84px;padding:4px 12px;border-radius:22px;font-size:16px;white-space:nowrap;background:linear-gradient(#ffdf94,#d9a04d);color:#38220d}
+html[data-game-layout="mobile-landscape"] .special-controls .size-controls{gap:0;border-top:1px solid #b9995650}
+html[data-game-layout="mobile-landscape"] .size-track{display:flex;align-items:center;gap:4px}
+html[data-game-layout="mobile-landscape"] .size-track input{min-height:44px}
+html[data-game-layout="mobile-landscape"] .task-dock{top:calc(var(--game-top-gap) + 6px);bottom:8px;gap:0;width:min(280px,calc(100vw - 24px));right:var(--market-right)}
+html[data-game-layout="mobile-landscape"] .tasks-overlay.tasks-open .task-dock{bottom:max(8px,env(safe-area-inset-bottom))}
+html[data-game-layout="mobile-landscape"] .tasks-overlay.tasks-open .special-controls,html[data-game-layout="mobile-landscape"] body:has(.platform-nav.nav-open) .special-controls{visibility:hidden}
+@media(max-width:680px){html[data-game-layout="mobile-landscape"] .game-shell.stall-shell .market-hud{grid-template-columns:36px minmax(0,1fr) 160px;gap:2px}html[data-game-layout="mobile-landscape"] .stall-shell .market-tools button{width:40px;min-width:40px}html[data-game-layout="mobile-landscape"] .game-shell.stall-shell .market-hud>.market-stats{gap:4px;padding:0}html[data-game-layout="mobile-landscape"] .market-stats .stat strong{font-size:14px}html[data-game-layout="mobile-landscape"] .market-stats .stat-icon{width:17px;height:17px}}

@@ -1,5 +1,5 @@
 import {dragAim} from './game/launch.js';
-import {gameLayout,blocksGameInput} from './game/device-layout.js';
+import {gameLayout,blocksGameInput,mobileTouchDevice} from './game/device-layout.js';
 import type {GameLayout} from './game/device-layout.js';
 import {renderPage,button,escapeHTML,href,SPECIAL_MODES,MobileOrientationPrompt,ScoreResult,ScoreHistory} from './components.js';
 import {productById} from './catalog.js';
@@ -53,9 +53,10 @@ let queuedModal:{name:string;trigger:string}|null=null;
 let queuedNavigation:string|null=null;
 let viewInterrupted=false;let preparingEngine=false;
 const touchPointer=matchMedia('(pointer: coarse) and (hover: none)');
-// Device emulation is restricted to the isolated localhost physics preview.
-const touchPreview=physicsLab&&localTestCredits&&new URLSearchParams(location.search).get('device')==='touch';
-let deviceLayout:GameLayout=gameLayout(innerWidth,innerHeight,touchPointer.matches||touchPreview);
+// Device emulation is restricted to an explicit localhost frontend preview.
+const touchPreview=localTestCredits&&new URLSearchParams(location.search).get('device')==='touch';
+const isTouchDevice=()=>mobileTouchDevice(touchPointer.matches,navigator.maxTouchPoints,navigator.userAgent)||touchPreview;
+let deviceLayout:GameLayout=gameLayout(innerWidth,innerHeight,isTouchDevice());
 let menuCollapsed=deviceLayout.startsWith('mobile-');
 const taskPreferenceKey=progressKey+'.tasks-collapsed';
 let tasksCollapsed=innerWidth<1500||deviceLayout.startsWith('mobile-');
@@ -70,11 +71,11 @@ orientationDialog.setAttribute('aria-describedby','orientation-description');
 orientationDialog.innerHTML=MobileOrientationPrompt();document.body.append(orientationDialog);
 orientationDialog.addEventListener('cancel',e=>e.preventDefault());
 function tasksOverlay():boolean{return innerWidth<1100||innerHeight<650||deviceLayout.startsWith('mobile-');}
-function inputBlocked():boolean{return isGame()&&!inLab&&(blocksGameInput(deviceLayout,menuCollapsed)||(!tasksCollapsed&&tasksOverlay()));}
+function inputBlocked():boolean{return isGame()&&!inLab&&(blocksGameInput(deviceLayout,menuCollapsed)||(!tasksCollapsed&&tasksOverlay())||(deviceLayout==='mobile-landscape'&&!!site.querySelector('.platform-nav.nav-open')));}
 function syncGamePause():void{engine.setPaused?.(dialog.open||viewInterrupted||document.hidden||inputBlocked());}
 function syncDeviceLayout():void{
  const previous=deviceLayout;
- deviceLayout=gameLayout(innerWidth,innerHeight,touchPointer.matches||touchPreview);
+ deviceLayout=gameLayout(innerWidth,innerHeight,isTouchDevice());
  if(deviceLayout.startsWith('mobile-')&&previous!==deviceLayout){menuCollapsed=true;tasksCollapsed=true;}
  document.documentElement.dataset.gameLayout=isGame()&&!inLab?deviceLayout:'desktop';
  if(previous!==deviceLayout)cancelGesture();
@@ -87,9 +88,13 @@ function syncDeviceLayout():void{
 }
 function syncTasks():void{
  const shell=site.querySelector<HTMLElement>('.stall-shell');if(!shell)return;
+ const mobile=deviceLayout==='mobile-landscape';
+ const gift=shell.querySelector<HTMLElement>('.task-toggle'),dock=shell.querySelector('.task-dock'),tools=shell.querySelector('.market-tools');
+ if(gift&&dock&&tools){if(mobile)tools.insertBefore(gift,tools.querySelector('.mobile-site-menu'));else if(gift.parentElement!==dock)dock.prepend(gift);}
+ const start=shell.querySelector<HTMLButtonElement>('.controller-start');if(start){start.textContent=mobile?'Start':'Start Classic Toss';start.setAttribute('aria-label','Start Classic Toss');}
  const overlay=tasksOverlay(),count=taskReadyCount(state());
  shell.classList.toggle('tasks-open',!tasksCollapsed);shell.classList.toggle('tasks-overlay',overlay);
- const toggle=shell.querySelector<HTMLButtonElement>('.task-toggle');toggle?.setAttribute('aria-expanded',String(!tasksCollapsed));
+ const toggle=shell.querySelector<HTMLButtonElement>('.task-toggle');toggle?.setAttribute('aria-expanded',String(!tasksCollapsed));if(mobile)toggle?.setAttribute('aria-label',`Daily tasks${count?`, ${count} rewards available`:''}`);else toggle?.removeAttribute('aria-label');
  const label=shell.querySelector('[data-task-toggle-label]');if(label)label.textContent=tasksCollapsed?'Tasks':'Hide Tasks';
  const arrow=shell.querySelector('[data-task-arrow]');if(arrow)arrow.textContent=tasksCollapsed?'‹':'›';
  const badge=shell.querySelector<HTMLElement>('[data-task-badge]');if(badge){badge.hidden=count===0;badge.textContent=String(count);badge.setAttribute('aria-label',`${count} rewards available`);}
@@ -117,9 +122,9 @@ function syncMenu():void {
  const shell=site.querySelector<HTMLElement>('.stall-shell');
  if(!shell)return;
  shell.classList.toggle('menu-collapsed',menuCollapsed);
- const toggle=shell.querySelector<HTMLButtonElement>('[data-action="toggle-menu"]');
+ const toggle=shell.querySelector<HTMLButtonElement>('.menu-toggle[data-action="toggle-menu"]');
  toggle?.setAttribute('aria-expanded',String(!menuCollapsed));
- const label=shell.querySelector('[data-menu-toggle-label]');if(label)label.textContent=menuCollapsed?'Show Modes':'Hide Menu';
+ const label=shell.querySelector('[data-menu-toggle-label]');if(label)label.textContent=deviceLayout==='mobile-landscape'?(menuCollapsed?'Modes':'Hide'):(menuCollapsed?'Show Modes':'Hide Menu');
  const arrow=shell.querySelector('[data-menu-arrow]');if(arrow)arrow.textContent=menuCollapsed?'‹':'›';
  const content=shell.querySelector<HTMLElement>('#stall-menu-content');if(content)content.inert=menuCollapsed;
  const blocked=inputBlocked();
@@ -328,21 +333,22 @@ async function querySave():Promise<void> {
 }
 async function dispatch(action:string):Promise<void> {
   if(action==='toggle-site-nav'){
-   const header=site.querySelector('.platform-nav'),toggle=header?.querySelector('[data-action="toggle-site-nav"]');
-   const expanded=toggle?.getAttribute('aria-expanded')!=='true';
-   toggle?.setAttribute('aria-expanded',String(expanded));header?.classList.toggle('nav-open',expanded);return;
+   const header=site.querySelector('.platform-nav'),expanded=!header?.classList.contains('nav-open');
+   site.querySelectorAll('[data-action="toggle-site-nav"]').forEach(toggle=>toggle.setAttribute('aria-expanded',String(expanded)));header?.classList.toggle('nav-open',expanded);
+   if(deviceLayout==='mobile-landscape'){menuCollapsed=true;tasksCollapsed=true;cancelGesture();syncTasks();}return;
   }
   if(action==='upcoming-pricing'||action==='upcoming-login'){
-   site.querySelector('.platform-nav')?.classList.remove('nav-open');site.querySelector('[data-action="toggle-site-nav"]')?.setAttribute('aria-expanded','false');openModal(action,action);return;
+   site.querySelector('.platform-nav')?.classList.remove('nav-open');site.querySelectorAll('[data-action="toggle-site-nav"]').forEach(toggle=>toggle.setAttribute('aria-expanded','false'));syncMenu();openModal(action,action);return;
   }
  if(action==='toggle-menu'){
   if(state().round?.pendingShot){toast('Let this ring settle before changing the view.');return;}
-  menuCollapsed=!menuCollapsed;if(!menuCollapsed&&tasksOverlay())tasksCollapsed=true;cancelGesture();if(!menuCollapsed&&deviceLayout==='mobile-landscape')vendorFeedback.dismiss();syncTasks();engine.configure(state().settings);return;
+  menuCollapsed=!menuCollapsed;if(!menuCollapsed&&tasksOverlay())tasksCollapsed=true;if(deviceLayout==='mobile-landscape'){site.querySelector('.platform-nav')?.classList.remove('nav-open');site.querySelectorAll('[data-action="toggle-site-nav"]').forEach(toggle=>toggle.setAttribute('aria-expanded','false'));}cancelGesture();if(!menuCollapsed&&deviceLayout==='mobile-landscape')vendorFeedback.dismiss();syncTasks();engine.configure(state().settings);return;
  }
  if(action==='toggle-tasks'||action==='close-tasks'){
   const opening=action==='toggle-tasks'&&tasksCollapsed;
   if(opening&&state().round?.pendingShot){toast('Let this ring settle before opening tasks.');return;}
   if(opening&&tasksOverlay())menuCollapsed=true;
+  if(opening&&deviceLayout==='mobile-landscape'){site.querySelector('.platform-nav')?.classList.remove('nav-open');site.querySelectorAll('[data-action="toggle-site-nav"]').forEach(toggle=>toggle.setAttribute('aria-expanded','false'));}
   cancelGesture();setTasksCollapsed(!opening,true);if(!opening)site.querySelector<HTMLButtonElement>('.task-toggle')?.focus();return;
  }
  if(action==='task-play'){setTasksCollapsed(true);await dispatch('classic-intro');return;}
@@ -559,4 +565,9 @@ if(localTestCredits&&store.status==='ready'&&!state().previewCreditGranted)void 
 
 window.setInterval(()=>{const day=new Date().toISOString().slice(0,10);if(day!==currentDay&&!busy&&!dragging&&!state().round?.pendingShot){currentDay=day;shareConfirmed=false;repaint();if(modal==='daily'||modal==='share')renderModal();}},30000);
 
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dialog.open&&!tasksCollapsed){e.preventDefault();e.stopPropagation();setTasksCollapsed(true,true);site.querySelector<HTMLButtonElement>('.task-toggle')?.focus();}},true);
+document.addEventListener('keydown',e=>{
+ if(e.key!=='Escape'||dialog.open)return;
+ if(deviceLayout==='mobile-landscape'&&site.querySelector('.platform-nav.nav-open')){e.preventDefault();e.stopPropagation();void dispatch('toggle-site-nav');site.querySelector<HTMLButtonElement>('.mobile-site-menu')?.focus();return;}
+ if(!tasksCollapsed){e.preventDefault();e.stopPropagation();setTasksCollapsed(true,true);site.querySelector<HTMLButtonElement>('.task-toggle')?.focus();return;}
+ if(deviceLayout==='mobile-landscape'&&!menuCollapsed){e.preventDefault();e.stopPropagation();void dispatch('toggle-menu');site.querySelector<HTMLButtonElement>('.menu-toggle[data-action="toggle-menu"]')?.focus();}
+},true);

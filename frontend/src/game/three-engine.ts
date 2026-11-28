@@ -197,7 +197,8 @@ this.lastInstant=false;this.dismissFeedback();this.held!.visible=false;this.ring
    const portrait=matchMedia('(max-width:760px) and (orientation:portrait)').matches;
    const compact=this.version==='rapier-0.21-v10'||this.version==='rapier-0.21-v11';
    const stallWidth=compact?4.96:6.10;
-   const frame=composeMarketOverlay(this.camera,aspect,portrait,stallWidth,compact?.32:.26);
+   const mobileLandscape=document.documentElement.dataset.gameLayout==='mobile-landscape';
+   const frame=composeMarketOverlay(this.camera,aspect,portrait,stallWidth,compact?.32:.26,mobileLandscape);
    if(this.held){
     // These anchors share the CSS ticket center. Portrait puts both tickets below the ring.
     const ringY=portrait?1-2*(h-106)/h:-.87;
