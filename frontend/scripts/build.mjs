@@ -2,6 +2,7 @@ import {readFile,writeFile,mkdir,cp,readdir,stat,rm} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
+import {gzipSync} from 'node:zlib';
 import {renderPage} from '../.compiled/components.js';
 import {newProgress} from '../.compiled/model.js';
 import config from '../.compiled/runtime-config.js';
@@ -15,6 +16,11 @@ if(path.dirname(dist)!==app||!['dist','dist-release','dist-production'].includes
 await rm(dist,{recursive:true,force:true});
 await mkdir(dist,{recursive:true});
 await cp(path.join(app,'public'),dist,{recursive:true});
+// Transport compression only: decompression restores the original versioned collider bytes.
+for(const version of ['v10','v11']){
+ const file=path.join(dist,'assets/game/lineup-'+version+'/collision.bin');
+ await writeFile(file+'.gz',gzipSync(await readFile(file),{level:9}));
+}
 if(!profile.publicBuild)await cp(path.join(app,'.compiled'),path.join(dist,'js'),{recursive:true,filter:source=>!source.endsWith('.d.ts')});
 await bundle({entryPoints:[path.join(app,'src/app.ts')],bundle:true,splitting:true,format:'esm',platform:'browser',target:'es2022',outdir:path.join(dist,'js'),entryNames:'app',chunkNames:'chunks/[name]-[hash]',minify:true,legalComments:'external',plugins:[{name:'build-runtime-config',setup(build){build.onLoad({filter:/runtime-config\.ts$/},()=>({contents:'export default '+JSON.stringify(profile.runtime)+';',loader:'ts'}));}}]});
 const routes=[
@@ -69,7 +75,7 @@ await writeFile(path.join(dist,'__dev/vendor/index.html'),`<!doctype html>
 }
 await writeFile(path.join(dist,'robots.txt'),profile.indexable?`User-agent: *\nAllow: /\nDisallow: /__dev/\nSitemap: ${origin}/sitemap.xml\n`:'User-agent: *\nDisallow: /\n');
 await writeFile(path.join(dist,'sitemap.xml'),`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${profile.indexable?selectedRoutes.filter(r=>isIndexableRoute(r.url)).map(r=>`<url><loc>${origin}${r.url}</loc></url>`).join(''):''}</urlset>\n`);
-await writeFile(path.join(dist,'_headers'),`/*\n${profile.indexable?'':'  X-Robots-Tag: noindex, nofollow\n'}  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' blob:; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'\n${profile.indexable?['/collection/*','/privacy','/terms','/contact','/404.html','/__dev/*'].map(p=>`${p}\n  X-Robots-Tag: noindex, follow\n`).join(''):''}`);
+await writeFile(path.join(dist,'_headers'),`/*\n${profile.indexable?'':'  X-Robots-Tag: noindex, nofollow\n'}  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' blob:; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'\n/js/chunks/*\n  Cache-Control: public, max-age=31536000, immutable\n/js/app.js\n  Cache-Control: public, max-age=0, must-revalidate\n${profile.indexable?['/collection/*','/privacy','/terms','/contact','/404.html','/__dev/*'].map(p=>`${p}\n  X-Robots-Tag: noindex, follow\n`).join(''):''}`);
 await mkdir(path.join(app,'evidence'),{recursive:true});
 const files=[];
 async function walk(dir){for(const entry of await readdir(dir)){const full=path.join(dir,entry);if((await stat(full)).isDirectory())await walk(full);else{const bytes=await readFile(full);files.push({file:path.relative(dist,full).replaceAll('\\','/'),bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')});}}}

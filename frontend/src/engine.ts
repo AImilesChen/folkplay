@@ -1,5 +1,7 @@
 import type {Mode,Settings,Round,Award} from './model.js';
 import type {PendingThrow,LaunchInput,CatchResult,RingOutcome,RingLanding} from './game/types.js';
+import {PHYSICS_VERSION} from './game/types.js';
+import {WorldAssets} from './game/world-assets.js';
 export interface ThrowInput extends LaunchInput {}
 export interface ThrowResult extends CatchResult {outcomes?:RingOutcome[];landings?:RingLanding[];position?:{x:number;y:number;z:number} }
 export interface CatchConfirmation {shot:string;index:number;catches:CatchResult[]}
@@ -29,7 +31,7 @@ export class LiveGameEngine implements GameEngine {
  private actual:GameEngine|null=null;private loading:Promise<void>|null=null;private settings:Settings|null=null;private interrupted:()=>void=()=>{};private round:Round|null=null;private paused=false;
  private speech:{active:boolean;readMouth?:()=>number}={active:false};
  private catchListener:(event:CatchConfirmation)=>void=()=>{};
- mount(host:HTMLElement):Promise<void>{return this.loading??=import('./game/three-engine.js').then(async({ThreeRapierEngine})=>{this.actual=new ThreeRapierEngine();this.actual.onInterruption(()=>this.interrupted());this.actual.onCatch?.(this.catchListener);if(this.settings)this.actual.configure(this.settings);this.actual.configureRound?.(this.round);this.actual.setPaused?.(this.paused);this.actual.setSpeaking?.(this.speech.active,this.speech.readMouth);await this.actual.mount!(host);}).catch(error=>{this.actual?.dispose();this.actual=null;this.loading=null;throw error;});}
+ mount(host:HTMLElement):Promise<void>{if(this.loading)return this.loading;const assets=new WorldAssets(this.round?.status==='active'?(this.round.physicsVersion??'rapier-0.21-v1'):PHYSICS_VERSION,location.origin);return this.loading=import('./game/three-engine.js').then(async({ThreeRapierEngine})=>{this.actual=new ThreeRapierEngine(assets);this.actual.onInterruption(()=>this.interrupted());this.actual.onCatch?.(this.catchListener);if(this.settings)this.actual.configure(this.settings);this.actual.configureRound?.(this.round);this.actual.setPaused?.(this.paused);this.actual.setSpeaking?.(this.speech.active,this.speech.readMouth);await this.actual.mount!(host);}).catch(error=>{this.actual?.dispose();this.actual=null;this.loading=null;throw error;});}
  configure(s:Settings):void{this.settings=s;this.actual?.configure(s);}
  onInterruption(listener:()=>void):()=>void{this.interrupted=listener;return ()=>{this.interrupted=()=>{};};}
  aim(input:ThrowInput):void{this.actual?.aim?.(input);}

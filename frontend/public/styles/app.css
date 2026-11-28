@@ -389,7 +389,7 @@ body.game-expanded .game-shell.stall-shell,
  transform: none;
 }
 .illustrated-mode, .mode-intro-art {
- background-image: url('/assets/game/menu/approved-menu-v1.png');
+ background-image: url('/assets/game/menu/approved-menu-v2.webp');
  background-size: 643.08% 644.52%;
  background-position-x: 2.48%;
  background-repeat: no-repeat;
@@ -594,3 +594,11 @@ body.game-expanded .platform-nav+.game-shell.stall-shell{height:100svh;margin-to
 html[data-game-layout="mobile-landscape"]{--site-header-height:44px;}
 html[data-game-layout="mobile-landscape"] .platform-nav+.game-shell.stall-shell{inset-block-start:calc(var(--site-header-height) + 8px);height:auto;}
 html[data-game-layout="mobile-landscape"] body.game-expanded .platform-nav+.game-shell.stall-shell{inset:0;height:100svh;}
+
+/* Small, local SVGs keep the game counters recognizable without an icon font. */
+.stat-icon{width:21px;height:21px;flex:none;align-self:center;color:#eabd68}
+.market-stats .stat-icon{filter:drop-shadow(0 1px 1px #0006)}
+.market-stats .stat{align-items:center}
+@media(max-width:760px){.market-stats .stat-icon{width:17px;height:17px}}
+/* A clearly marked loading illustration replaces the empty black waiting screen. */
+#game-loading{background:linear-gradient(#180f08a6,#180f08c9),url('/assets/stall-desktop.webp') center/cover no-repeat;color:#ffe2a4;text-shadow:0 2px 5px #000;font-weight:600}

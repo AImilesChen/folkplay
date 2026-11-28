@@ -13,7 +13,13 @@ export const platformBrand=()=>`<img class="brand-icon" src="/assets/brand/folkp
 export const SiteNav=()=>`<header class="page-nav platform-nav"><a class="brand" href="/" aria-label="FolkPlay home">${platformBrand()}</a><button type="button" class="site-nav-toggle" data-action="toggle-site-nav" aria-expanded="false" aria-controls="platform-links">Menu <span aria-hidden="true">☰</span></button><nav id="platform-links" aria-label="Main navigation">${href('Play','/')}${href('How to Play','/how-to-play/')}${href('My Collection','/collection/')}<button type="button" class="nav-upcoming" data-action="upcoming-pricing">Pricing <span>Coming soon</span></button><button type="button" class="nav-upcoming nav-account" data-action="upcoming-login">Log in <span>Coming soon</span></button></nav></header>`;
 export const SiteFooter=()=>`<footer class="page-footer"><div class="footer-column"><strong>FolkPlay</strong><p>Traditional games in your browser, starting with TAOQUAN.</p><p class="block-gap">For adults 18 and over. Virtual collectibles have no cash value.</p></div><nav>${href('How to Play','/how-to-play/')}${href('Privacy','/privacy')}${href('Terms','/terms')}${href('Contact','/contact')}${button('Privacy choices','privacy-choices','footer-choice')}</nav></footer>`;
 export const PreviewNotice=(internal=false)=>internal?`<div class="preview-notice" role="note"><span>Internal UI test lab · Manual test outcomes</span>${href('Back to game','/')}</div>`:'';
-const stat=(label:string,value:string|number,key:string)=>`<span class="stat"><span class="stat-label">${label}</span><strong data-stat="${key}">${value}</strong></span>`;
+const statIcons:Record<string,string>={
+ coins:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="6.3"/><path d="M9.5 9.5h5v5h-5z"/>',
+ inventory:'<ellipse cx="12" cy="6.5" rx="8" ry="3.5"/><path d="M4 6.5v5c0 1.9 3.6 3.5 8 3.5s8-1.6 8-3.5v-5M4 11.5v5c0 1.9 3.6 3.5 8 3.5s8-1.6 8-3.5v-5"/>',
+ rings:'<ellipse cx="12" cy="12" rx="9" ry="6.5"/><ellipse cx="12" cy="12" rx="6.5" ry="4"/>',
+ score:'<path d="M7 3h10v6a5 5 0 0 1-10 0V3ZM7 5H3v3a4 4 0 0 0 4 4m10-7h4v3a4 4 0 0 1-4 4M12 14v5m-4 2h8m-6-2h4"/>'
+};
+const stat=(label:string,value:string|number,key:string)=>`<span class="stat">${statIcons[key]?`<svg class="stat-icon stat-icon-${key}" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${statIcons[key]}</svg>`:''}<span class="stat-label">${label}</span><strong data-stat="${key}">${value}</strong></span>`;
 export function GameHud(s:Progress,stallMenu=false):string {
  const r=s.round,mode=r?.status==='active'?r.mode:'classic';
  const pickingMode=stallMenu&&r?.status!=='active';

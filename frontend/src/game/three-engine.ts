@@ -15,13 +15,15 @@ import {PERFORMANCE_ATLAS} from './vendor-performance.js';
 import {SpecialSimulation} from './special-simulation.js';
 import {RingTrail,ringColor} from './ring-trail.js';
 import {setRingOverlay} from './ring-presentation.js';
+import {WorldAssets} from './world-assets.js';
 import {isSpecial,isClearing} from '../special-modes.js';
 import {ringShape,retainedInPlay,vendorOffset,vendorDepth,outsideFlight} from './play-space.js';
 import {DT,RING,PHYSICS_VERSION} from './types.js';
-import type {CollisionManifest,MeshData,PendingThrow,TargetSpec,PhysicsVersion} from './types.js';
+import type {MeshData,PendingThrow,TargetSpec,PhysicsVersion} from './types.js';
 type Sim=TossSimulation|LegacySimulation|SpecialSimulation;
 type Active={input:ThrowInput;shot:string;notified:boolean;sim:Sim;visualOffset:T.Vector3;resolve:(v:ThrowResult)=>void;reject:(e:Error)=>void;checkpoint?:(step:number)=>Promise<void>;writing:boolean};
 export class ThreeRapierEngine implements GameEngine {
+ constructor(private preloaded?:WorldAssets){}
  readonly available=true;
  private catchListener:(event:CatchConfirmation)=>void=()=>{};private lastInstant=false;
  onCatch(listener:(event:CatchConfirmation)=>void){this.catchListener=listener;return ()=>{this.catchListener=()=>{};};}
@@ -72,8 +74,9 @@ export class ThreeRapierEngine implements GameEngine {
  private async loadWorld(version:PhysicsVersion):Promise<void>{
   const loading=document.getElementById('game-loading'),error=document.getElementById('game-load-error');if(loading)loading.hidden=false;if(error)error.hidden=true;
   try{
-   const legacy=version==='rapier-0.21-v1',base=legacy?'/assets/game/legacy-v1/':`/assets/game/lineup-${version.match(/v\d+$/)![0]}/`;
-   const [manifest,buffer]=await Promise.all([fetch(base+'manifest.json').then(r=>{if(!r.ok)throw new Error('Manifest unavailable');return r.json() as Promise<CollisionManifest>;}),fetch(base+'collision.bin').then(r=>{if(!r.ok)throw new Error('Collision data unavailable');return r.arrayBuffer();}),initPhysics()]);
+   const legacy=version==='rapier-0.21-v1';
+   const assets=this.preloaded?.version===version?this.preloaded:new WorldAssets(version,location.origin);this.preloaded=undefined;
+   const [manifest,buffer]=await Promise.all([assets.manifest,assets.collision,initPhysics()]);
    const spriteVendor=version==='rapier-0.21-v10'||version==='rapier-0.21-v11';
    if(manifest.version!==version||manifest.targets.length!==(legacy?5:(version==='rapier-0.21-v9'||spriteVendor)?41:31)||buffer.byteLength!==manifest.bytes)throw new Error('Incompatible physics assets');
    if(this.disposed)throw new Error('View closed');this.releaseScene();this.scene=new T.Scene();this.targets=manifest.targets;this.meshes=decodeMeshes(buffer,this.targets);this.productGroups.clear();this.vendor=null;this.crownCount=-1;
@@ -87,7 +90,7 @@ export class ThreeRapierEngine implements GameEngine {
    // Four concurrent decodes keep the initial allocation burst bounded.
    for(let start=0;start<this.targets.length;start+=4)await Promise.all(this.targets.slice(start,start+4).map(async target=>{
     const group=new T.Group();group.position.set(target.x,target.top,target.z);group.userData.baseY=target.top;
-    if(target.file){const url=new URL((legacy?'/assets/game/':base)+target.file,location.origin).href;let asset=assetCache.get(url);if(!asset){asset=loader.loadAsync(url).then(gltf=>gltf.scene);assetCache.set(url,asset);}const model=(await asset).clone(true);model.scale.setScalar(target.scale);model.position.set(-target.center[0]*target.scale,-target.center[1]*target.scale,-target.center[2]*target.scale);group.add(model);}else if(target.kind!=='vendor')group.add(this.legacyLowTarget(target.id));
+    if(target.file){const url=assets.url(target.file);let asset=assetCache.get(url);if(!asset){asset=assets.model(url).then(bytes=>loader.parseAsync(bytes,new URL('.',url).href)).then(gltf=>gltf.scene);assetCache.set(url,asset);}const model=(await asset).clone(true);model.scale.setScalar(target.scale);model.position.set(-target.center[0]*target.scale,-target.center[1]*target.scale,-target.center[2]*target.scale);group.add(model);}else if(target.kind!=='vendor')group.add(this.legacyLowTarget(target.id));
     group.traverse(o=>{if(o instanceof T.Mesh){o.castShadow=o.receiveShadow=true;for(const material of Array.isArray(o.material)?o.material:[o.material])if(material instanceof T.MeshStandardMaterial){
      if(material.map)material.map.anisotropy=4;
      const id=target.productId??target.id,plush=target.tier==='middle'||id==='brocade-lion';
