@@ -466,6 +466,13 @@ body.game-expanded .game-shell.stall-shell,
 .power-controls>label:first-child{grid-column:1;display:flex;justify-content:space-between;font-size:12px;color:#efdba7;}.power-controls output{font-weight:800;font-variant-numeric:tabular-nums;}.power-controls>#throw-power{grid-column:1;min-height:32px;accent-color:#f1bc58;}.special-controls input:focus-visible,.special-controls button:focus-visible{outline:2px solid #fff1c4;outline-offset:2px;}
 .special-controls .controller-start{min-height:44px;padding:6px 12px;border:1px solid #ddb96f;border-radius:12px;background:linear-gradient(#735332,#35271b);color:#ffe6a9;font-size:12px;font-weight:700;cursor:pointer;}
 .controller-ready .power-controls{opacity:.6;}
+.game-shell.stall-shell .special-controls.controller-ready{width:148px;padding:5px 8px;border-radius:32px}
+.game-shell.stall-shell .controller-ready .control-status{height:44px;gap:8px}
+.controller-mode{display:flex;align-items:center;gap:5px;color:#e8d49e;font-size:12px;font-weight:600;line-height:1}
+.controller-mode svg{width:26px;height:22px;flex:none;color:#f0bf68}
+.game-shell.stall-shell .special-controls.controller-ready .controller-start{display:grid;place-items:center;flex:0 0 44px;width:44px;min-width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;border:1px solid #ffe3a2;background:linear-gradient(#ffe29a,#d6a04b);color:#452c12;box-shadow:0 2px 4px #0005,inset 0 1px #fff4c8}
+.controller-start svg{width:25px;height:25px;margin-left:2px}
+.game-shell.stall-shell .controller-ready .controller-start:hover{filter:brightness(1.12)}
 
 /* Touch devices use a landscape play area; desktop composition is unchanged. */
 .mobile-menu-shade,.window-size-hint{display:none;}

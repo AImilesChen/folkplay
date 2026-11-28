@@ -104,7 +104,7 @@ function syncTasks():void{
  const mobile=deviceLayout==='mobile-landscape';
  const gift=shell.querySelector<HTMLElement>('.task-toggle'),dock=shell.querySelector('.task-dock'),tools=shell.querySelector('.market-tools');
  if(gift&&dock&&tools){if(mobile)tools.insertBefore(gift,tools.querySelector('.mobile-site-menu'));else if(gift.parentElement!==dock)dock.prepend(gift);}
- const start=shell.querySelector<HTMLButtonElement>('.controller-start');if(start){start.textContent=mobile?'Start':'Start Classic Toss';start.setAttribute('aria-label','Start Classic Toss');}
+ const start=shell.querySelector<HTMLButtonElement>('.controller-start');if(start)start.setAttribute('aria-label','Start Classic Toss');
  const overlay=tasksOverlay(),count=taskReadyCount(state());
  shell.classList.toggle('tasks-open',!tasksCollapsed);shell.classList.toggle('tasks-overlay',overlay);
  const toggle=shell.querySelector<HTMLButtonElement>('.task-toggle');toggle?.setAttribute('aria-expanded',String(!tasksCollapsed));if(mobile)toggle?.setAttribute('aria-label',`Daily tasks${count?`, ${count} rewards available`:''}`);else toggle?.removeAttribute('aria-label');

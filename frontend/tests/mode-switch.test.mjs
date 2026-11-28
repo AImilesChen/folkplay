@@ -5,6 +5,21 @@ import {GameShell} from '../.compiled/components.js';
 import {ProgressStore} from '../.compiled/store.js';
 let seq=0;const t=100000,apply=(s,c)=>applyCommand(s,c,'switch-'+(++seq),t);
 function ready(mode){let s=newProgress(t);s=apply(s,{type:'age',value:'accepted'});s.coins=500;s.inventory=100;return apply(s,{type:'start',mode});}
+test('classic starts once from the controller; only an active special round offers a switch back',()=>{
+ const idle=GameShell(newProgress(t),true,true);
+ assert.equal((idle.match(/data-action="classic-intro"/g)||[]).length,1);
+ assert(idle.includes('controller-start'));assert(!idle.includes('class="button classic-entry"'));
+ const classic=GameShell(ready('classic'),true,true);
+ assert(!classic.includes('data-action="classic-intro"'));assert(classic.includes('controller-classic'));
+ for(const mode of ['clear','shower','magic']){
+  let state=ready(mode),html=GameShell(state,true,true);
+  assert.equal((html.match(/data-action="classic-intro"/g)||[]).length,1);
+  assert(html.includes('Switch to Classic Toss'));assert(!html.includes('controller-start'));
+  state=apply(state,{type:'leave'});html=GameShell(state,true,true);
+  assert.equal((html.match(/data-action="classic-intro"/g)||[]).length,1);
+  assert(!html.includes('Switch to Classic Toss'));assert(html.includes('controller-start'));
+ }
+});
 for(const mode of ['classic','clear','shower','magic'])test(mode+' can explicitly discard a paused shot and switch without duplicate charges',()=>{
  let s=ready(mode);s=apply(s,{type:'throw',shot:'paused',input:{x:0,power:.2}});const coins=s.coins,inventory=s.inventory,throws=s.round.throws;
  assert.throws(()=>apply(s,{type:'leave'}),/current throw/);
