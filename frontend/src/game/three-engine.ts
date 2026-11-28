@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import type {GameEngine,ThrowInput,ThrowResult,CatchConfirmation} from '../engine.js';
 import type {Mode,Settings,Round,Award} from '../model.js';
 import {TossSimulation,decodeMeshes,initPhysics,launchPosition} from './physics.js';
@@ -34,6 +35,7 @@ export class ThreeRapierEngine implements GameEngine {
  private readMouth:(()=>number)|undefined;
 
  private extraRings:T.Mesh[]=[];
+ private materialEnvironment:T.WebGLRenderTarget|null=null;
  private ringTrail:RingTrail|null=null;
  private ring:T.Mesh|null=null;private held:T.Mesh|null=null;private guide=new T.Group();private crown=new T.Group();private crownCount=-1;private particles:T.InstancedMesh|null=null;private effect:{at:number;position:T.Vector3;id:string|null}|null=null;
  private active:Active|null=null;private paused=false;private lost=false;private disposed=false;private raf=0;private previous=0;private accumulator=0;
@@ -77,6 +79,8 @@ export class ThreeRapierEngine implements GameEngine {
    this.fitPoints=[];for(const target of this.targets){const box=new T.Box3().setFromArray(this.meshes.get(target.id)!.positions);for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y+(target.kind==='vendor'?.10:0)])for(const z of [box.min.z,box.max.z])this.fitPoints.push(new T.Vector3(x+target.x,y+target.top,z+target.z));}const hold=legacy?legacyPosition:launchPosition;for(const x of [-.2,.2])for(const z of [-.2,.2])this.fitPoints.push(new T.Vector3(hold.x+x,hold.y,hold.z+z));
    if(['rapier-0.21-v5','rapier-0.21-v6','rapier-0.21-v7','rapier-0.21-v8','rapier-0.21-v9','rapier-0.21-v10','rapier-0.21-v11'].includes(version))await buildEnvironment(this.scene,this.targets,legacy,spriteVendor,version==='rapier-0.21-v11',!!this.host?.closest('.stall-shell'));
    else buildPreviousEnvironment(this.scene,this.targets,legacy);
+   // A restrained reflection fill improves the toy finish; it has no physics role.
+   if(spriteVendor&&this.renderer){const room=new RoomEnvironment(),pmrem=new T.PMREMGenerator(this.renderer);this.materialEnvironment=pmrem.fromScene(room,.06);this.scene.environment=this.materialEnvironment.texture;this.scene.environmentIntensity=.10;room.dispose();pmrem.dispose();}
    this.ring=this.makeRing(ringColor(0));this.held=this.makeRing(ringColor(0));this.ring.visible=false;this.held.position.copy(hold);this.held.castShadow=false;this.held.renderOrder=10;(this.held.material as T.Material).depthTest=false;(this.held.material as T.Material).depthWrite=false;this.scene.add(this.ring,this.held);this.guide=new T.Group();this.crown=new T.Group();this.scene.add(this.crown);this.ringTrail=new RingTrail();this.scene.add(this.ringTrail.mesh);this.syncRingTrail();
    const loader=new GLTFLoader(),assetCache=new Map<string,Promise<T.Group>>();let loaded=0;
    // Four concurrent decodes keep the initial allocation burst bounded.
@@ -87,10 +91,15 @@ export class ThreeRapierEngine implements GameEngine {
      if(material.map)material.map.anisotropy=4;
      const id=target.productId??target.id,plush=target.tier==='middle'||id==='brocade-lion';
      material.roughness=plush?.92:id.includes('jade')||id==='celadon-qilin'?.34:.60;
-     material.metalness=id==='gold-ingot'||id==='money-toad'?.10:0;
+     material.metalness=id==='gold-ingot'||id==='money-toad'?.24:0;
     }}});this.scene.add(group);this.productGroups.set(target.id,group);if(target.kind==='vendor')this.vendor=group;
     loaded++;if(loading)loading.textContent=`Loading the stall · ${loaded} / ${this.targets.length}`;
    }));
+   if(spriteVendor){
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=64;const ctx=canvas.getContext('2d')!,shade=ctx.createRadialGradient(32,32,4,32,32,32);shade.addColorStop(0,'rgba(47,18,12,.38)');shade.addColorStop(.45,'rgba(47,18,12,.20)');shade.addColorStop(1,'rgba(47,18,12,0)');ctx.fillStyle=shade;ctx.fillRect(0,0,64,64);
+    const map=new T.CanvasTexture(canvas),material=new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}),geometry=new T.PlaneGeometry(1,1);
+    for(const target of this.targets.filter(t=>t.kind!=='vendor')){const shadow=new T.Mesh(geometry,material);shadow.name='prize-contact-shadow';shadow.rotation.x=-Math.PI/2;shadow.position.y=.005;const size=(target.stoolSize??.4)*.88;shadow.scale.set(size,size,1);this.productGroups.get(target.id)!.add(shadow);}
+   }
    if(this.disposed){this.releaseScene();throw new Error('View closed');}
    if(this.vendor&&spriteVendor){
     const textures=new T.TextureLoader();
@@ -213,7 +222,7 @@ this.lastInstant=false;this.dismissFeedback();this.held!.visible=false;this.ring
  debugContext(lost:boolean):void{if(lost)this.renderer?.forceContextLoss();else this.renderer?.forceContextRestore();}
  private onLost=(e:Event):void=>{e.preventDefault();this.lost=true;this.previous=0;this.contextRestored=new Promise(resolve=>{this.restored=resolve;});if(this.host)this.host.dataset.context='lost';this.listener();};
  private onRestored=():void=>{this.lost=false;this.restored?.();this.restored=null;this.contextRestored=null;this.previous=0;if(this.host)this.host.dataset.context='restored';};
- private releaseScene():void{this.ringTrail?.mesh.dispose();this.ringTrail=null;this.extraRings=[];this.actor?.dispose();this.actor=null;const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>(),textures=new Set<T.Texture>();this.scene.traverse(o=>{if(o instanceof T.Mesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material]){materials.add(m);for(const v of Object.values(m))if(v instanceof T.Texture)textures.add(v);}}});for(const t of textures){const bitmap=t.source.data;t.dispose();if(typeof ImageBitmap!=='undefined'&&bitmap instanceof ImageBitmap)bitmap.close();}for(const g of geometries)g.dispose();for(const m of materials)m.dispose();}
+ private releaseScene():void{this.ringTrail?.mesh.dispose();this.ringTrail=null;this.extraRings=[];this.actor?.dispose();this.actor=null;this.materialEnvironment?.dispose();this.materialEnvironment=null;this.scene.environment=null;const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>(),textures=new Set<T.Texture>();if(this.scene.background instanceof T.Texture)textures.add(this.scene.background);this.scene.traverse(o=>{if(o instanceof T.Mesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material]){materials.add(m);for(const v of Object.values(m))if(v instanceof T.Texture)textures.add(v);}}});for(const t of textures){const bitmap=t.source.data;t.dispose();if(typeof ImageBitmap!=='undefined'&&bitmap instanceof ImageBitmap)bitmap.close();}for(const g of geometries)g.dispose();for(const m of materials)m.dispose();}
  private legacyLowTarget(id:string):T.Group{const g=new T.Group(),add=(v:T.BufferGeometry,c:number)=>g.add(new T.Mesh(v,new T.MeshStandardMaterial({color:c,roughness:.65})));if(id==='market-lantern'){add(new T.SphereGeometry(.078,20,12).scale(1,1.28,1).translate(0,.145,0),0xd52c1b);for(const y of [.04,.251])add(new T.CylinderGeometry(.047,.047,.025,20).translate(0,y,0),0xe6b84d);add(new T.CylinderGeometry(.015,.015,.04,12).translate(0,.02,0),0x9c271c);}else{add(new T.CylinderGeometry(.014,.014,.16,12).translate(0,.08,0),0x9b642a);add(new T.CylinderGeometry(.085,.085,.055,24).rotateX(Math.PI/2).translate(0,.2,0),0xbd3021);}return g;}
  dispose():void{if(this.disposed)return;this.disposed=true;cancelAnimationFrame(this.raf);this.observer?.disconnect();if(this.active){this.active.sim.dispose();this.active.reject(new Error('Original throw remains saved'));this.active=null;}this.releaseScene();this.renderer?.domElement.removeEventListener('webglcontextlost',this.onLost);this.renderer?.domElement.removeEventListener('webglcontextrestored',this.onRestored);this.renderer?.dispose();this.renderer?.domElement.remove();}
 }
