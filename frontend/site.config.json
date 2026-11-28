@@ -1,5 +1,5 @@
 {
-  "stage": "frontend-preview",
+  "stage": "production",
   "siteName": "FolkPlay",
   "siteOrigin": "https://folkplay.org",
   "launchGame": "TAOQUAN",
@@ -14,6 +14,6 @@
     "google": null,
     "bing": null
   },
-  "contactEmailVerified": false,
+  "contactEmailVerified": true,
   "contactEmailConfigured": true
 }

@@ -1,6 +1,6 @@
 // Generated public configuration; never put secrets here.
-export default {
-  "stage": "frontend-preview",
+const config = {
+  "stage": "production",
   "siteName": "FolkPlay",
   "siteOrigin": "https://folkplay.org",
   "launchGame": "TAOQUAN",
@@ -15,6 +15,7 @@ export default {
     "google": null,
     "bing": null
   },
-  "contactEmailVerified": false,
+  "contactEmailVerified": true,
   "contactEmailConfigured": true
 } as const;
+export default config as Omit<typeof config,'stage'> & {readonly stage:'frontend-preview'|'release-candidate'|'production'};
