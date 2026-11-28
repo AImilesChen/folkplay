@@ -71,6 +71,6 @@ test('the twentieth launched ring does not complete a task until its final settl
  assert(ScoreResult(s,s.round).includes('All 20 rings are settled'));
 });
 
-test('task dock has separate close controls, five tasks and the full-round explanation',()=>{
- const html=DailyTaskDock(player());assert.equal((html.match(/data-task-id=/g)||[]).length,5);assert(html.includes('data-action="toggle-tasks"'));assert(html.includes('data-action="close-tasks"'));assert(html.includes(CLASSIC_COMPLETION));assert(html.includes('Up to 130'));assert(html.includes('Share on social media'));
+test('task dock keeps five actions but sends long rules to the readable guide',()=>{
+ const html=DailyTaskDock(player());assert.equal((html.match(/data-task-id=/g)||[]).length,5);assert(html.includes('data-action="toggle-tasks"'));assert(html.includes('data-action="close-tasks"'));assert(!html.includes(CLASSIC_COMPLETION));assert(!html.includes('Rules & reset'));assert(html.includes('href="/how-to-play/#coins"'));assert(html.includes('Share on social media'));
 });
