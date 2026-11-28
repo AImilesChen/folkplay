@@ -198,7 +198,11 @@ function switchWarning(mode:Mode):string {
 }
 function renderModal():void {
  const disabled=busy;const s=state();
- if(modal.startsWith('special:')){
+ if(modal==='upcoming-pricing'||modal==='upcoming-login'){
+   const login=modal==='upcoming-login';
+   panel(login?'Log in · Coming soon':'Pricing · Coming soon',`<div class="eyebrow">Coming soon</div><p>${login?'Accounts and cross-device saves are not available yet. You can play now, and your scores and collection are saved in this browser.':'Membership plans and real-money purchases are not available yet. Current coin exchanges use virtual game coins only.'}</p><p class="safe-note">${login?'Use the same browser to keep your progress. Clearing site data removes local saves.':'No subscription or checkout is active. Plan details will be published when memberships are ready.'}</p>`,button('Got it','close','primary'));return;
+  }
+  if(modal.startsWith('special:')){
   const mode=SPECIAL_MODES.find(m=>m.id===modal.slice(8));if(!mode)return;
   const same=s.round?.status==='active'&&s.round.mode===mode.id;
   const facts=mode.id==='shower'?[['300','rings'],['10','per throw'],['30','throws']]:mode.id==='magic'?[['0.75–3×','ring size'],['40','prizes'],['5','head catches']]:[['40','prizes'],['5','head catches'],['100','coins / round']];
@@ -293,6 +297,14 @@ async function querySave():Promise<void> {
  catch(e){success=e instanceof Error?e.message:'The saved record could not be checked.';modal=store.status==='corrupt'?'save-error':store.status==='failed'?'save-error':'unknown';renderModal();}
 }
 async function dispatch(action:string):Promise<void> {
+  if(action==='toggle-site-nav'){
+   const header=site.querySelector('.platform-nav'),toggle=header?.querySelector('[data-action="toggle-site-nav"]');
+   const expanded=toggle?.getAttribute('aria-expanded')!=='true';
+   toggle?.setAttribute('aria-expanded',String(expanded));header?.classList.toggle('nav-open',expanded);return;
+  }
+  if(action==='upcoming-pricing'||action==='upcoming-login'){
+   site.querySelector('.platform-nav')?.classList.remove('nav-open');site.querySelector('[data-action="toggle-site-nav"]')?.setAttribute('aria-expanded','false');openModal(action,action);return;
+  }
  if(action==='toggle-menu'){
   if(state().round?.pendingShot){toast('Let this ring settle before changing the view.');return;}
   menuCollapsed=!menuCollapsed;cancelGesture();if(!menuCollapsed&&deviceLayout==='mobile-landscape')vendorFeedback.dismiss();syncMenu();engine.configure(state().settings);return;

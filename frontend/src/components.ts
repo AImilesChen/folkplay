@@ -9,7 +9,7 @@ export const escapeHTML=(text:unknown)=>String(text).replace(/[&<>"']/g,c=>({'&'
 export const button=(label:string,action:string,kind='',disabled=false)=>`<button type="button" class="button ${kind}" data-action="${escapeHTML(action)}"${disabled?' disabled':''}>${escapeHTML(label)}</button>`;
 export const href=(label:string,url:string,kind='')=>`<a class="${kind}" href="${url}">${label}</a>`;
 export const platformBrand=()=>`<img class="brand-icon" src="/assets/brand/folkplay-icon-64.png" width="24" height="24" alt="">FolkPlay`;
-export const SiteNav=()=>`<header class="page-nav"><a class="brand" href="/">${platformBrand()}</a><nav>${href('How to Play','/how-to-play/')}<span class="extra-nav">${href('My Collection','/collection/')}</span>${href('Back to game','/','button dark')}</nav></header>`;
+export const SiteNav=()=>`<header class="page-nav platform-nav"><a class="brand" href="/" aria-label="FolkPlay home">${platformBrand()}</a><button type="button" class="site-nav-toggle" data-action="toggle-site-nav" aria-expanded="false" aria-controls="platform-links">Menu <span aria-hidden="true">☰</span></button><nav id="platform-links" aria-label="Main navigation">${href('Play','/')}${href('How to Play','/how-to-play/')}${href('My Collection','/collection/')}<button type="button" class="nav-upcoming" data-action="upcoming-pricing">Pricing <span>Coming soon</span></button><button type="button" class="nav-upcoming nav-account" data-action="upcoming-login">Log in <span>Coming soon</span></button></nav></header>`;
 export const SiteFooter=()=>`<footer class="page-footer"><div class="footer-column"><strong>FolkPlay</strong><p>Traditional games in your browser, starting with TAOQUAN.</p><p class="block-gap">For adults 18 and over. Virtual collectibles have no cash value.</p></div><nav>${href('How to Play','/how-to-play/')}${href('Privacy','/privacy')}${href('Terms','/terms')}${href('Contact','/contact')}${button('Privacy choices','privacy-choices','footer-choice')}</nav></footer>`;
 export const PreviewNotice=(internal=false)=>internal?`<div class="preview-notice" role="note"><span>Internal UI test lab · Manual test outcomes</span>${href('Back to game','/')}</div>`:'';
 const stat=(label:string,value:string|number,key:string)=>`<span class="stat"><span class="stat-label">${label}</span><strong data-stat="${key}">${value}</strong></span>`;
@@ -137,5 +137,5 @@ export function renderPage(route:string,state:Progress,_testCredits=false):strin
  if(route==='/contact')return notice+Contact();
  if(route==='/404.html')return notice+NotFound();
  const stallMenu=['/','/games/ring-toss/','/__dev/game/v10/','/__dev/game/v11/','/__dev/game/special/'].includes(route);
- return (stallMenu?'':notice)+GameShell(state,route!=='/__dev/ui/',stallMenu)+(route==='/__dev/ui/'?'<div id="test-lab"></div>':'')+BelowGame(state)+(stallMenu?notice:'');
+ return (route==='/'||route==='/games/ring-toss/'?SiteNav():'')+(stallMenu?'':notice)+GameShell(state,route!=='/__dev/ui/',stallMenu)+(route==='/__dev/ui/'?'<div id="test-lab"></div>':'')+BelowGame(state)+(stallMenu?notice:'');
 }
