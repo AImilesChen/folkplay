@@ -14,6 +14,7 @@ import {SpriteVendorActor} from './sprite-vendor-actor.js';
 import {PERFORMANCE_ATLAS} from './vendor-performance.js';
 import {SpecialSimulation} from './special-simulation.js';
 import {RingTrail,ringColor} from './ring-trail.js';
+import {setRingOverlay} from './ring-presentation.js';
 import {isSpecial,isClearing} from '../special-modes.js';
 import {ringShape,retainedInPlay,vendorOffset,vendorDepth,outsideFlight} from './play-space.js';
 import {DT,RING,PHYSICS_VERSION} from './types.js';
@@ -81,7 +82,7 @@ export class ThreeRapierEngine implements GameEngine {
    else buildPreviousEnvironment(this.scene,this.targets,legacy);
    // A restrained reflection fill improves the toy finish; it has no physics role.
    if(spriteVendor&&this.renderer){const room=new RoomEnvironment(),pmrem=new T.PMREMGenerator(this.renderer);this.materialEnvironment=pmrem.fromScene(room,.06);this.scene.environment=this.materialEnvironment.texture;this.scene.environmentIntensity=.10;room.dispose();pmrem.dispose();}
-   this.ring=this.makeRing(ringColor(0));this.held=this.makeRing(ringColor(0));this.ring.visible=false;this.held.position.copy(hold);this.held.castShadow=false;this.held.renderOrder=10;(this.held.material as T.Material).depthTest=false;(this.held.material as T.Material).depthWrite=false;this.scene.add(this.ring,this.held);this.guide=new T.Group();this.crown=new T.Group();this.scene.add(this.crown);this.ringTrail=new RingTrail();this.scene.add(this.ringTrail.mesh);this.syncRingTrail();
+   this.ring=this.makeRing(ringColor(0));this.held=this.makeRing(ringColor(0));this.ring.visible=false;this.held.position.copy(hold);setRingOverlay(this.held,true);this.scene.add(this.ring,this.held);this.guide=new T.Group();this.crown=new T.Group();this.scene.add(this.crown);this.ringTrail=new RingTrail();this.scene.add(this.ringTrail.mesh);this.syncRingTrail();
    const loader=new GLTFLoader(),assetCache=new Map<string,Promise<T.Group>>();let loaded=0;
    // Four concurrent decodes keep the initial allocation burst bounded.
    for(let start=0;start<this.targets.length;start+=4)await Promise.all(this.targets.slice(start,start+4).map(async target=>{
@@ -184,7 +185,7 @@ this.lastInstant=false;this.dismissFeedback();this.held!.visible=false;this.ring
   sim.rings.forEach((ring,i)=>{const mesh=meshes[i]!;mesh.visible=!(sim.modern&&outsideFlight(ring.body.translation(),scale));const p=ring.body.translation(),shape=ringShape(scale);const material=mesh.material as T.MeshStandardMaterial;material.transparent=true;material.opacity=sim.modern?T.MathUtils.clamp((2.46-Math.abs(p.x)-shape.radius-shape.tube)/.12,0,1):1;if(sim.resultAt(i)?.reason==='miss'&&!retainedInPlay(p))material.opacity*=Math.max(0,1-(sim.steps-sim.resultAt(i)!.steps)/90);mesh.position.copy(p);this.sizeRing(mesh,scale,sim.modern);mesh.scale.setScalar(1);const settled=sim.resultAt(i);if(settled?.reason!=='catch'&&settled&&sim.steps-settled.steps>90&&!retainedInPlay(settled.position))mesh.visible=false;mesh.quaternion.copy(ring.body.rotation()).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-Math.PI/2));(mesh.material as T.Material).depthTest=true;(mesh.material as T.Material).depthWrite=true;(mesh.material as T.MeshStandardMaterial).color.setHex(ringColor(Math.max(0,(this.round?.throws??sim.rings.length)-sim.rings.length)+i));});
   if(this.host)this.host.dataset.activeRings=String(sim.rings.length);
  }
- private applyPose(p:{position:{x:number;y:number;z:number};rotation:{x:number;y:number;z:number;w:number}}):void{this.ring!.visible=!(this.active?.input.experience===2&&outsideFlight(p.position));this.sizeRing(this.ring!,1);const blend=this.active?Math.max(0,1-this.active.sim.steps/18):0;this.ring!.position.copy(p.position);if(this.active)this.ring!.position.addScaledVector(this.active.visualOffset,blend);this.ring!.scale.setScalar(1+((this.held?.scale.x??1)-1)*blend);const material=this.ring!.material as T.Material;material.depthTest=material.depthWrite=blend===0;this.ring!.renderOrder=blend>0?10:0;this.ring!.castShadow=blend===0;this.ring!.quaternion.set(p.rotation.x,p.rotation.y,p.rotation.z,p.rotation.w).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-Math.PI/2));}
+ private applyPose(p:{position:{x:number;y:number;z:number};rotation:{x:number;y:number;z:number;w:number}}):void{this.ring!.visible=!(this.active?.input.experience===2&&outsideFlight(p.position));this.sizeRing(this.ring!,1);const blend=this.active?Math.max(0,1-this.active.sim.steps/18):0;this.ring!.position.copy(p.position);if(this.active)this.ring!.position.addScaledVector(this.active.visualOffset,blend);this.ring!.scale.setScalar(1+((this.held?.scale.x??1)-1)*blend);setRingOverlay(this.ring!,blend>0);this.ring!.quaternion.set(p.rotation.x,p.rotation.y,p.rotation.z,p.rotation.w).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-Math.PI/2));}
  private resize():void{
   if(!this.host||!this.renderer)return;const w=this.host.clientWidth,h=this.host.clientHeight;if(w<1||h<1)return;this.renderer.setSize(w,h,false);const aspect=w/h;
   const overlayShell=this.host.closest('.stall-shell');
