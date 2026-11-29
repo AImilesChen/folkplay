@@ -807,3 +807,17 @@ html[data-game-layout="mobile-landscape"] .game-shell.stall-shell .special-contr
 html[data-game-layout="mobile-landscape"] .game-shell.stall-shell .special-controls .size-controls{grid-column:1/-1;grid-row:3}
 html[data-game-layout="mobile-landscape"] .game-shell.stall-shell .special-controls .size-track{flex:1}
 html[data-game-layout="mobile-landscape"] .game-shell.stall-shell .special-controls .size-track input{width:100%;min-height:40px}
+
+/* Entry requirements belong to the fixed actions, outside the scrollable illustrations/rules. */
+.live-dialog .panel-actions:has(.game-entry-actions){display:block}
+.game-entry-actions{width:100%;min-width:0}
+.game-entry-actions .game-age-check{display:flex;align-items:center;gap:10px;min-height:44px;margin:0 0 8px;padding:4px 8px;border:1px solid #c8a45d70;border-radius:8px;background:#f4cf7812;font-size:14px;line-height:1.35;cursor:pointer}
+.game-entry-actions .game-age-check input{flex:none;width:22px;height:22px;margin:0}
+.game-entry-actions .game-inline-note{margin:0 0 8px}
+.game-entry-buttons{display:flex;gap:12px;width:100%}
+.game-entry-buttons>.button{flex:1;min-width:0;min-height:44px}
+@media(max-height:600px) and (orientation:landscape){
+ .game-entry-actions .game-age-check{margin-bottom:6px;min-height:44px}
+ .game-entry-buttons{gap:10px}
+ .live-dialog[data-modal="classic-intro"] .classic-completion-note{grid-column:1/-1}
+}
