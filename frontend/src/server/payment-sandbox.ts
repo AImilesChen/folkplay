@@ -29,7 +29,7 @@ export async function handlePaymentSandbox(req:Request,env:SandboxEnv,serve:(req
  if(url.pathname==='/pricing/'&&response.ok){
   let html=await response.text();
   html=html.replace(/<meta name="robots"[^>]*>/,'<meta name="robots" content="noindex,nofollow">');
-  html=html.replace('<body>','<body><aside class="pricing-notice" role="note"><strong>STRIPE TEST SANDBOX | No real charges | Separate test balance</strong><br>Use card 4242 4242 4242 4242 | Expiry 12/34 | CVC 123. Do not enter a real card. <a href="https://folkplay.org/pricing/">Back to FolkPlay</a></aside>');
+  html=html.replace(/<body\b[^>]*>/,'$&<aside class="pricing-notice" role="note"><strong>STRIPE TEST SANDBOX | No real charges | Separate test balance</strong><br>Use card 4242 4242 4242 4242 | Expiry 12/34 | CVC 123. Do not enter a real card. <a href="https://folkplay.org/pricing/">Back to FolkPlay</a></aside>');
   return new Response(html,{status:response.status,headers});
  }
  return new Response(response.body,{status:response.status,headers});
