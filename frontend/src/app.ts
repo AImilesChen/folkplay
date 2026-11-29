@@ -430,7 +430,7 @@ async function dispatch(action:string):Promise<void> {
  if(action==='share-download'){
   if(!requireAge('share')||!shareFile||!sharePreview||sharePreparing||sharePublishing)return;
   const link=document.createElement('a');link.href=sharePreview;link.download=shareFile.name;document.body.append(link);link.click();link.remove();
-  success='Image saved. Add it to your social post if you want an image attachment.';renderModal();announce(success);return;
+  await transact({type:'share-start'},()=>{success='Add the saved image to your post, then return here to claim.';announce(success);});return;
  }
  if(action==='share-device'){
   if(!requireAge('share')||!shareFile||sharePreparing||sharePublishing)return;

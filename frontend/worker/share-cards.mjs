@@ -23,7 +23,7 @@ export async function handleShare(request,env){
   if(request.headers.get('Origin')!==url.origin||request.headers.get('Sec-Fetch-Site')==='cross-site')return json({error:'Open sharing from the game.'},403);
   if(!env.SHARE_DB)return json({error:'Sharing is temporarily unavailable. Save your screenshot instead.'},503);
   const mode=url.searchParams.get('mode'),score=Number(url.searchParams.get('score'));
-  if(!MODES[mode]||!Number.isSafeInteger(score)||score<0||score>1000000||request.headers.get('Content-Type')!=='image/jpeg')return json({error:'Invalid game card.'},400);
+  if(!Object.hasOwn(MODES,mode)||!Number.isSafeInteger(score)||score<0||score>1000000||request.headers.get('Content-Type')!=='image/jpeg')return json({error:'Invalid game card.'},400);
   if(Number(request.headers.get('Content-Length'))>MAX_BYTES)return json({error:'The screenshot is too large.'},413);
   const reader=request.body?.getReader();if(!reader)return json({error:'Screenshot missing.'},400);
   const chunks=[];let size=0;
