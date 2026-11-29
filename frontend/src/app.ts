@@ -7,8 +7,9 @@ import {LeaderboardContent} from './leaderboard-page.js';
 import type {RankingData,RankingPeriod} from './ranking.js';
 import {GoogleLoginFlow,rememberLoginPosition,takeLoginPosition} from './auth-navigation.js';
 import {PricingContent} from './pricing-page.js';
-import {loadBilling,billingRequest,BillingError} from './billing-client.js';
+import {loadBilling,billingRequest,BillingError,requestedTestCheckout} from './billing-client.js';
 import type {BillingStatus} from './billing-catalog.js';
+import {billingProduct} from './billing-catalog.js';
 import {accountSession,importAccount,accountRemote,logoutAccount} from './account.js';
 import type {AccountUser} from './account.js';
 import {availableRings} from './ring-balance.js';
@@ -41,7 +42,7 @@ let activeProgressKey=progressKey;
 let accountDashboard:AccountDashboard|null=null,accountDashboardLoading=true,accountDashboardMessage='',accountTab:AccountTab='classic',accountAllScores=false,accountDashboardRequest=0,accountInitialAnchorPending=true;
 let requestedAccountShare=new URLSearchParams(location.search).get('share')==='1',sceneReadyForShare=false;
 let rankingData:RankingData|null=null,rankingPeriod:RankingPeriod=(['total','daily','weekly'].includes(new URLSearchParams(location.search).get('period')||'')?new URLSearchParams(location.search).get('period'):'total') as RankingPeriod,rankingCountry='',rankingOffset=0,rankingMessage='',rankingLoading=true,rankingEditing=false,rankingRequest=0;
-let billingStatus:BillingStatus|null=null,billingMessage='',billingBusy=false,billingChecking=true,billingRequestSequence=0,billingCheckedAt=0;
+let billingStatus:BillingStatus|null=null,billingMessage='',billingAction='',billingBusy=false,billingChecking=true,billingRequestSequence=0,billingCheckedAt=0;
 let accountUser:AccountUser|null=null,accountChecking=CONFIG.stage==='production',accountUnavailable=false,accountMessage='';
 const loginFlow=new GoogleLoginFlow({
  open:(url,name,features)=>window.open(url,name,features),
@@ -83,7 +84,7 @@ const analytics=new Analytics({measurementId:CONFIG.analytics.measurementId??'',
 let modal='';let busy=false;let filter='all';let returnAction='';let success='';let toastTimer=0;let dragging:{x:number;y:number;time:number;pointer:number}|null=null;
 let currentDay=new Date().toISOString().slice(0,10);
 let lastOperation:Command|null=null;let audio:AudioContext|null=null;
-let ageChoice:Mode|'pack'|'daily'|'share'|null=null;
+let ageChoice:Mode|'pack'|'daily'|'share'|{billing:string}|null=null;
 let classicPack:'rings-20'|'rings-100'='rings-20';
 let inlineAgeAccepted=false;
 let pageWasHidden=false;
@@ -347,6 +348,10 @@ function renderModal():void {
   const p=s.settings;panel('Settings',`<div class="view-controls">${viewShortcuts}</div><form id="settings-form"><div class="settings-row"><label for="set-sound">Sound<small>Game effects and original Chinese vendor voice</small></label><input id="set-sound" name="sound" type="checkbox"${p.sound?' checked':''}></div><div class="settings-row"><label for="set-volume">Volume</label><input id="set-volume" name="volume" type="range" min="0" max="100" value="${p.volume}"></div><div class="settings-row"><label for="set-subtitles">Event subtitles<small>Only when an event line plays</small></label><input id="set-subtitles" name="subtitles" type="checkbox"${p.subtitles?' checked':''}></div><div class="settings-row"><label for="set-quality">Quality</label><select id="set-quality" name="quality">${['auto','low','high'].map(v=>`<option value="${v}"${v===p.quality?' selected':''}>${v[0]!.toUpperCase()+v.slice(1)}</option>`).join('')}</select></div><div class="settings-row"><label for="set-motion">Reduce motion<small>Shorter celebrations and fewer effects</small></label><input id="set-motion" name="reduceMotion" type="checkbox"${p.reduceMotion?' checked':''}></div></form><p class="safe-note">Low quality limits render resolution and turns off shadows. These settings apply to the live 3D scene.</p>`,button(disabled?'Saving…':'Save settings','save-settings','primary',disabled)+button('Preview vendor voice','test-sound','',disabled));return;
  }
  if(modal==='age-required'){
+  if(ageChoice&&typeof ageChoice==='object'){
+   const product=billingProduct(ageChoice.billing.slice(4)),test=billingStatus?.mode==='test';
+   panel('Continue to Stripe',`<p><strong>${escapeHTML(product?.name||'Your purchase')}</strong>${product?' · $'+(product.cents/100).toFixed(2)+(product.kind==='subscription'?' / month':''):''}</p>${test?'<p class="safe-note">Test payment · No real charge.</p>':''}${s.age==='denied'?'<p>Purchases are for adults 18 and over.</p>':'<label class="check-example"><input id="age-dialog-confirm" type="checkbox"> I’m 18 or older.</label>'}`,s.age==='denied'?button('Close','close','primary'):button('Continue to Stripe','confirm-age','primary',true));return;
+  }
   panel('For adults 18 and over',s.age==='denied'?'<p>You can’t continue into this game if you’re under 18.</p>':'<p>Confirm your age eligibility before using game resources.</p><label class="check-example"><input id="age-dialog-confirm" type="checkbox"> I’m 18 or older.</label>',s.age==='denied'?button('Close','close','primary'):button('Continue','confirm-age','primary',!document.querySelector<HTMLInputElement>('#age-dialog-confirm')?.checked));return;
  }
  if(modal==='resume'){
@@ -394,6 +399,7 @@ async function confirmAge():Promise<void> {
  const choice=ageChoice;
  if(!await transact({type:'age',value:'accepted'}))return;
  closeModal();
+ if(choice&&typeof choice==='object'){await dispatchBilling(choice.billing);return;}
  if(choice==='pack'){
   success='';openModal('exchange');
   return;
@@ -735,7 +741,7 @@ window.addEventListener('focus',()=>{if(route==='/pricing/'&&!billingBusy&&Date.
 function renderBillingUi():void{
  const root=document.getElementById('pricing-root');if(!root){renderAccountUi();return;}
  const focused=(document.activeElement as HTMLElement)?.dataset.action;
- root.innerHTML=PricingContent(state(),billingStatus,billingMessage,billingBusy,billingChecking);
+ root.innerHTML=PricingContent(state(),billingStatus,billingMessage,billingBusy,billingChecking,billingAction);
  if(focused?.startsWith('buy:')||focused?.startsWith('check-order:'))focusAction(focused);
 }
 
@@ -801,12 +807,18 @@ async function refreshBilling():Promise<void>{
  const order=new URL(location.href).searchParams.get('order');
  if(order&&/^buy-[a-f0-9-]{36}$/.test(order)&&billingStatus?.user){const clean=new URL(location.href);clean.searchParams.delete('order');history.replaceState(history.state,'',clean.pathname+clean.search+clean.hash);await dispatchBilling('check-order:'+order);}
  if(new URL(location.href).searchParams.get('checkout')==='cancelled'){billingMessage='Checkout cancelled. No coins were added.';renderBillingUi();}
+ const selected=requestedTestCheckout(location.href,billingStatus);
+ if(selected&&accountUser&&!accountChecking&&!modal&&!billingBusy){
+  const clean=new URL(location.href);clean.searchParams.delete('product');history.replaceState(history.state,'',clean.pathname+clean.search+clean.hash);
+  await dispatchBilling('buy:'+selected.id);
+ }
 }
 async function dispatchBilling(action:string):Promise<void>{
  if(billingBusy)return;
+ billingAction=action;
  if(!accountUser){openModal('account');return;}
  if(action.startsWith('buy:')&&!billingStatus?.enabled){billingMessage='Purchases are not open yet. Your balance has not changed.';renderBillingUi();return;}
- if(action.startsWith('buy:')&&state().age!=='accepted'){if(!document.querySelector<HTMLInputElement>('#pricing-age')?.checked){billingMessage='Confirm you are 18 or older before purchasing.';renderBillingUi();return;}if(!await transact({type:'age',value:'accepted'}))return;}
+ if(action.startsWith('buy:')&&!requireAge({billing:action}))return;
  billingBusy=true;billingMessage='';renderBillingUi();
  try{
   if(action==='billing-portal'){
@@ -814,7 +826,7 @@ async function dispatchBilling(action:string):Promise<void>{
   }
   if(action.startsWith('buy:')){
    const product=action.slice(4),key='folkplay.checkout.'+product;let id=sessionStorage.getItem(key);if(!id){id='buy-'+crypto.randomUUID();sessionStorage.setItem(key,id);}
-   const result=await billingRequest('checkout',{product,id});const target=new URL(String(result.url));if(target.origin!=='https://checkout.stripe.com')throw new Error('Invalid checkout destination.');location.assign(target.href);return;
+   const result=await billingRequest('checkout',{product,id});const target=new URL(String(result.url));if(target.origin!=='https://checkout.stripe.com')throw new Error('Invalid checkout destination.');if(typeof result.order==='string'&&/^buy-[a-f0-9-]{36}$/.test(result.order))sessionStorage.setItem(key,result.order);location.assign(target.href);return;
   }
   if(action.startsWith('check-order:')){
    const result=await billingRequest('check-order',{order:action.slice(12)}),order=result.order as {product:string;status:string};
@@ -822,7 +834,7 @@ async function dispatchBilling(action:string):Promise<void>{
    if(order.status==='paid'){sessionStorage.removeItem('folkplay.checkout.'+order.product);await loadAccount();}
    billingStatus=await loadBilling();
   }
- }catch(error){if(error instanceof BillingError&&error.code==='new-order'&&action.startsWith('buy:'))sessionStorage.removeItem('folkplay.checkout.'+action.slice(4));billingMessage=error instanceof Error?error.message:'Payment could not be confirmed. Check your original order before retrying.';}
+ }catch(error){if(error instanceof BillingError&&error.code==='new-order'&&action.startsWith('buy:'))sessionStorage.removeItem('folkplay.checkout.'+action.slice(4));billingMessage=error instanceof Error?error.message:'Payment could not be confirmed. Check your original order before retrying.';toast(billingMessage);}
  finally{billingBusy=false;renderBillingUi();}
 }
 

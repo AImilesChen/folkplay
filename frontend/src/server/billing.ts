@@ -152,7 +152,12 @@ export async function handleBilling(req:Request,env:BillingEnv,deps:{fetch?:type
   if(path==='/api/billing/checkout'){
    const input=await jsonBody(req),product=billingProduct(input.product);if(!product||typeof input.id!=='string'||!/^buy-[a-f0-9-]{36}$/.test(input.id))return response({error:'Choose a valid product.'},400);
    if(!user.progress||JSON.parse(user.progress).age!=='accepted')return response({code:'age',error:'Confirm you are 18 or older in the game before purchasing.'},403);
-   const previous=await db!.prepare('SELECT * FROM billing_orders WHERE id=?').bind(input.id).first<Order>();if(previous&&(previous.user_id!==user.id||previous.product!==product.id))return response({error:'Order ID conflict.'},409);
+   let previous=await db!.prepare('SELECT * FROM billing_orders WHERE id=?').bind(input.id).first<Order>();if(previous&&(previous.user_id!==user.id||previous.product!==product.id))return response({error:'Order ID conflict.'},409);
+   // Another tab has different sessionStorage. Resume this owner's original Plus order.
+   if(!previous&&product.kind==='subscription'){
+    previous=await db!.prepare("SELECT * FROM billing_orders WHERE user_id=? AND product='vip-monthly' AND status='pending' AND created>? ORDER BY created DESC LIMIT 1").bind(user.id,now-1800000).first<Order>();
+    if(previous)input.id=previous.id;
+   }
    if(previous?.status&&previous.status!=='pending')return response({error:'This order is already processed. Check your orders.'},409);
    if(previous?.stripe_session){const session=await stripe('checkout/sessions/'+previous.stripe_session);if(session.status==='open'&&new URL(session.url).origin==='https://checkout.stripe.com')return response({url:session.url,order:previous.id});if(session.status==='complete'){await fulfill(previous.stripe_session);return response({error:'This payment is already complete. Check your order.'},409);}await db!.prepare("UPDATE billing_orders SET status='expired',updated=? WHERE id=?").bind(now,previous.id).run();return response({code:'new-order',error:'This checkout expired. Choose the pack again.'},409);}
    const count=await db!.prepare('SELECT COUNT(*) n FROM billing_orders WHERE user_id=? AND created>?').bind(user.id,now-3600000).first<{n:number}>();if(!previous&&(count?.n||0)>=5)return response({error:'Too many checkout attempts. Try again later.'},429);

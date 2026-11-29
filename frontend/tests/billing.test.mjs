@@ -8,7 +8,22 @@ import {newProgress,applyCommand} from '../.compiled/model.js';
 import {dailyTasks} from '../.compiled/daily-tasks.js';
 import {BILLING_CATALOG} from '../.compiled/billing-catalog.js';
 import {PricingContent} from '../.compiled/pricing-page.js';
+import {requestedTestCheckout} from '../.compiled/billing-client.js';
 const origin='https://preview.folkplay.test',token='b'.repeat(64);
+test('selected products continue only in an enabled test environment',()=>{
+ const base={mode:'test',enabled:true};
+ for(const product of BILLING_CATALOG)assert.equal(requestedTestCheckout(origin+'/pricing/?product='+product.id,base)?.id,product.id);
+ for(const status of [null,{...base,enabled:false},{...base,mode:'live'},{...base,mode:'disabled'}])assert.equal(requestedTestCheckout(origin+'/pricing/?product=vip-monthly',status),undefined);
+ assert.equal(requestedTestCheckout(origin+'/pricing/?product=invalid',base),undefined);
+});
+test('purchase feedback appears beside the selected button, without a remote age checkbox',()=>{
+ const p=newProgress(),status={mode:'test',enabled:true,user:true,membership:{active:false,until:0,cancelAtPeriodEnd:false},orders:[]};
+ const html=PricingContent(p,status,'Provider temporarily unavailable.',false,false,'buy:coins-300');
+ assert.doesNotMatch(html,/id="pricing-age"/);assert.match(html,/Test card details/);
+ assert.match(html,/data-action="buy:coins-300"[^>]*>Get 300 coins[\s\S]*?<\/button><p class="pricing-error" role="alert">Provider temporarily unavailable\.<\/p>/);
+ assert.equal((html.match(/class="pricing-error"/g)||[]).length,1);
+ const busy=PricingContent(p,status,'',true,false,'buy:vip-monthly');assert.equal((busy.match(/Opening Stripe/g)||[]).length,1);
+});
 test('pricing distinguishes failed availability from closed sales and keeps retry actionable',()=>{
  const p=newProgress(),failed=PricingContent(p,null,'Could not check purchase availability.',false,false);
  assert.match(failed,/data-billing-mode="unavailable"/);
@@ -69,6 +84,10 @@ async function fixture(){
  return {sql,e,act,checkout,pay,balance,webhook,sessions,intents,subs,charges,price,calls:()=>checkoutCalls};
 }
 async function sign(raw,secret,stamp=Math.floor(Date.now()/1000)){const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);const signature=await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(stamp+'.'+raw));return 't='+stamp+',v1='+Buffer.from(signature).toString('hex');}
+test('buying Plus from a new tab resumes the same unpaid Checkout instead of blocking the button',async()=>{
+ const f=await fixture(),original=await f.checkout('vip-monthly'),retry=await f.act('checkout',{product:'vip-monthly',id:'buy-'+crypto.randomUUID()});
+ assert.equal(retry.status,200);const result=await retry.json();assert.equal(result.order,original.order);assert.equal(result.url,original.url);assert.equal(f.calls(),1);assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM billing_orders').get().n,1);assert.equal(f.balance().coins,100);f.sql.close();
+});
 test('payment environment is fail-closed, and test payment keys cannot run on the production domain',async()=>{const f=await fixture();assert.equal(billingMode(f.e,'folkplay.org'),'disabled');assert.equal(billingMode(f.e,'preview.folkplay.test'),'test');assert.equal(billingMode({...f.e,STRIPE_PRICE_COINS_300:''},'preview.folkplay.test'),'disabled');const status=await (await f.act('status',undefined,false)).json();assert.equal(status.user,false);assert.equal(status.coins,null);assert.deepEqual(status.orders,[]);f.sql.close();});
 test('webhook signature validates the raw body, secret, timestamp and supports rotated signatures',async()=>{const raw='{"unit":1}',sig=await sign(raw,'whsec_unit');assert(await validStripeSignature(raw,sig,'whsec_unit'));assert(!await validStripeSignature(raw+' ',sig,'whsec_unit'));assert(!await validStripeSignature(raw,sig,'whsec_wrong'));assert(!await validStripeSignature(raw,await sign(raw,'whsec_unit',1),'whsec_unit'));assert(await validStripeSignature(raw,'v1='+'0'.repeat(64)+','+sig,'whsec_unit'));});
 test('checkout rejects anonymous, cross-site, unknown products and underage/unconfirmed accounts',async()=>{const f=await fixture(),id='buy-'+crypto.randomUUID();assert.equal((await f.act('checkout',{product:'coins-300',id},false)).status,401);assert.equal((await f.act('checkout',{product:'coins-300',id},true,{Origin:'https://other.test'})).status,403);assert.equal((await f.act('checkout',{product:'coins-million',id})).status,400);f.sql.exec("UPDATE account_users SET progress=json_set(progress,'$.age','unknown')");assert.equal((await f.act('checkout',{product:'coins-300',id})).status,403);assert.equal(f.calls(),0);f.sql.close();});

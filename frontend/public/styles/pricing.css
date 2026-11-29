@@ -3,6 +3,7 @@
 @media(max-width:560px){.pricing-hero{grid-template-columns:1fr}.pricing-hero-art{display:none}.pricing-hero h1{font-size:46px}.pricing-plans,.pricing-packs,.pricing-exchanges{grid-template-columns:1fr}.pricing-plan{padding:26px}.pricing-pack{padding:22px 26px}.pricing-pack .coin-art{height:120px}.pricing-pack h3{font-size:18px}.pricing-packs{gap:18px}.pricing-exchanges{gap:22px}.pricing-account{align-items:flex-start}.pricing-account>span{width:100%}.pricing-order-list article{flex-wrap:wrap}.pricing-order-list article>div{flex-basis:65%}}
 
 .pricing-age{display:flex;align-items:center;gap:10px;max-width:1120px;margin:18px auto 0;padding:0 24px;font-size:15px}.pricing-age input{width:18px;height:18px;accent-color:#92271f}
+.pricing-error{margin:12px 0 0;padding:12px;border:1px solid #bb5543;border-radius:8px;background:#fff1e7;color:#7f2018;font-size:14px;line-height:1.5}.pricing-test-card{margin-top:7px;font-size:14px}.pricing-test-card summary{cursor:pointer;font-weight:600}.pricing-test-card p{margin:7px 0 0;font-size:14px}
 
 .pricing-hero{padding-top:32px;padding-bottom:28px}.pricing-hero h1{font-size:clamp(42px,4.8vw,62px);margin:10px 0 16px}.pricing-hero-art{max-width:235px}.pricing-hero-art>span{bottom:18px;font-size:9px}.pricing-section{padding-top:44px}@media(max-width:560px){.pricing-hero{padding-top:24px;padding-bottom:24px}.pricing-hero h1{font-size:40px;line-height:1.05}.pricing-back{margin-top:12px}.pricing-section{padding-top:32px}}
 

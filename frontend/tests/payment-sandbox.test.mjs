@@ -11,7 +11,7 @@ function fixture(){
  return {sql,env};
 }
 const origin='https://folkplay-payment-sandbox.example.workers.dev';
-const serve=async()=>new Response('<html><head><meta name="robots" content="index,follow"></head><body>Pricing</body></html>',{headers:{'Content-Type':'text/html'}});
+const serve=async()=>new Response('<html><head><title>Pricing</title><meta name="robots" content="index,follow"></head><body data-route="/pricing/">Pricing</body></html>',{headers:{'Content-Type':'text/html'}});
 test('payment sandbox refuses live keys, missing guard and the real production hostname',async()=>{
  const {sql,env}=fixture();for(const [url,change] of [[origin,{STRIPE_SECRET_KEY:'sk_live_fake'}],[origin,{SANDBOX_ONLY:'0'}],['https://folkplay.org',{}]])assert.equal((await handlePaymentSandbox(new Request(url+'/pricing/'),{...env,...change},serve)).status,503);assert.equal(sql.prepare('SELECT COUNT(*) n FROM account_users').get().n,0);sql.close();
 });
@@ -20,7 +20,7 @@ test('sandbox creates a separate private session, keeps existing sessions and no
  assert.equal(first.status,302);assert.equal(first.headers.get('Location'),'/pricing/?product=coins-300');
  const cookie=first.headers.get('Set-Cookie');assert.match(cookie,/__Host-folkplay_session=[a-f0-9]{64}; Path=\/; HttpOnly; Secure; SameSite=Lax/);
  const req=new Request(start.url,{headers:{Cookie:cookie.split(';')[0]}}),user=await sessionUser(req,env);assert.match(user.id,/^sandbox-/);assert.equal(JSON.parse(user.progress).coins,100);assert.notEqual(JSON.parse(user.progress).age,'accepted');
- const page=await handlePaymentSandbox(req,env,serve);assert.equal(page.status,200);assert.equal(page.headers.get('X-Robots-Tag'),'noindex, nofollow');assert.equal(page.headers.get('Set-Cookie'),null);const html=await page.text();assert.match(html,/STRIPE TEST SANDBOX/);assert.match(html,/content="noindex,nofollow"/);assert.equal(sql.prepare('SELECT COUNT(*) n FROM account_users').get().n,1);sql.close();
+ const page=await handlePaymentSandbox(req,env,serve);assert.equal(page.status,200);assert.equal(page.headers.get('X-Robots-Tag'),'noindex, nofollow');assert.equal(page.headers.get('Set-Cookie'),null);const html=await page.text();assert.match(html,/<title>Test checkout \| Pricing/);assert.doesNotMatch(html,/<aside/);assert.match(html,/content="noindex,nofollow"/);assert.equal(sql.prepare('SELECT COUNT(*) n FROM account_users').get().n,1);sql.close();
 });
 test('sandbox rate limits new anonymous sessions and refuses Google login',async()=>{
  const {sql,env}=fixture();for(let i=0;i<10;i++)assert.equal((await handlePaymentSandbox(new Request(origin+'/pricing/'),env,serve)).status,302);

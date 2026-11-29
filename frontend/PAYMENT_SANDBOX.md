@@ -8,6 +8,8 @@ Visitors receive a random sandbox identity in a Secure, HttpOnly, host-only cook
 
 All sandbox responses carry `noindex, nofollow`; robots disallows crawling and no sitemap is published. The page clearly labels test mode, provides Stripe's test card and links back to the live site. Never enter a real card. A successful return reconciles the original Checkout against Stripe; a signed Stripe webhook also processes payment and subscription updates. Both paths retain the existing idempotent grants and invoice verification.
 
+The product selected on the public pricing page continues into test Checkout after the sandbox session and billing status are ready. First-time age confirmation appears in a focused dialog and resumes that purchase immediately after confirmation. Live mode never starts Checkout from a URL parameter. Failed purchases show feedback next to the selected button and as a toast. A new tab resumes the same owner's pending Plus order instead of creating a second subscription order. Test card details are expandable inside pricing, with no banner above navigation.
+
 Deploy the schema only to the sandbox binding. Install the real Stripe sandbox key, four sandbox prices and the signing secret of the sandbox webhook as Worker secrets. Never use the local fixture signing secret or publish a mock login/payment handler. Keep generated credentials and release evidence ignored.
 
 To close online testing, remove `BILLING_TEST_CHECKOUT_URL` from production and redeploy, then disable the separate sandbox Worker. This does not modify production balances or existing live payment handling.
