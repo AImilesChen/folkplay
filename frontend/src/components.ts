@@ -1,3 +1,4 @@
+import {PricingContent} from './pricing-page.js';
 import {availableRings} from './ring-balance.js';
 import {HomeEditorial,GuideEditorial} from './editorial.js';
 import CONFIG from './runtime-config.js';
@@ -12,7 +13,7 @@ export const escapeHTML=(text:unknown)=>String(text).replace(/[&<>"']/g,c=>({'&'
 export const button=(label:string,action:string,kind='',disabled=false)=>`<button type="button" class="button ${kind}" data-action="${escapeHTML(action)}"${disabled?' disabled':''}>${escapeHTML(label)}</button>`;
 export const href=(label:string,url:string,kind='')=>`<a class="${kind}" href="${url}">${label}</a>`;
 export const platformBrand=()=>`<img class="brand-icon" src="/assets/brand/folkplay-icon-64.png" width="24" height="24" alt="">FolkPlay`;
-export const SiteNav=()=>`<header class="page-nav platform-nav"><a class="brand" href="/" aria-label="FolkPlay home">${platformBrand()}</a><button type="button" class="site-nav-toggle" data-action="toggle-site-nav" aria-expanded="false" aria-controls="platform-links">Menu <span aria-hidden="true">☰</span></button><nav id="platform-links" aria-label="Main navigation">${href('Play','/')}${href('How to Play','/how-to-play/')}${href('My Collection','/collection/')}<button type="button" class="nav-upcoming" data-action="upcoming-pricing">Pricing <span>Coming soon</span></button><button type="button" class="nav-upcoming nav-account" data-action="upcoming-login">Log in</button></nav></header>`;
+export const SiteNav=()=>`<header class="page-nav platform-nav"><a class="brand" href="/" aria-label="FolkPlay home">${platformBrand()}</a><button type="button" class="site-nav-toggle" data-action="toggle-site-nav" aria-expanded="false" aria-controls="platform-links">Menu <span aria-hidden="true">☰</span></button><nav id="platform-links" aria-label="Main navigation">${href('Play','/')}${href('How to Play','/how-to-play/')}${href('My Collection','/collection/')}${href('Pricing','/pricing/')}<button type="button" class="nav-upcoming nav-account" data-action="upcoming-login">Log in</button></nav></header>`;
 export const SiteFooter=()=>`<footer class="page-footer"><div class="footer-column"><strong>FolkPlay</strong><p>Traditional games in your browser, starting with TAOQUAN.</p><p class="block-gap">For adults 18 and over. Virtual collectibles have no cash value.</p></div><nav>${href('How to Play','/how-to-play/')}${href('Privacy','/privacy')}${href('Terms','/terms')}${href('Contact','/contact')}${button('Privacy choices','privacy-choices','footer-choice')}</nav></footer>`;
 export const PreviewNotice=(internal=false)=>internal?`<div class="preview-notice" role="note"><span>Internal UI test lab · Manual test outcomes</span>${href('Back to game','/')}</div>`:'';
 const statIcons:Record<string,string>={
@@ -151,6 +152,7 @@ export const Contact=()=>`${SiteNav()}<article class="content-page closure-page"
 export const NotFound=()=>`${SiteNav()}<article class="content-page"><div class="not-found-block"><img src="/assets/brand/folkplay-icon-128.png" width="96" height="96" alt="FolkPlay"><p class="not-found-code">404</p><h1>This page has wandered off.</h1><p>The stall is still here. Head back to TAOQUAN or read the game guide.</p><div class="panel-actions">${href('Back to TAOQUAN','/','button primary')}${href('Game guide','/how-to-play/','button')}</div></div></article>${SiteFooter()}`;
 export function renderPage(route:string,state:Progress,_testCredits=false):string {
  const notice=PreviewNotice(route==='/__dev/ui/');
+ if(route==='/pricing/')return `${SiteNav()}<div id="pricing-root">${PricingContent(state)}</div>${SiteFooter()}`;
  if(route==='/collection/')return notice+Collection(state);
  if(route==='/how-to-play/')return notice+GameGuide();
  if(route==='/privacy'||route==='/terms')return notice+Policy(route==='/privacy'?'privacy':'terms');

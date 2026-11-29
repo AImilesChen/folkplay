@@ -12,4 +12,4 @@ export function buildProfile(config,args=[]){
 }
 
 export const isPublicRoute=url=>!url.startsWith('/__dev/');
-export const isIndexableRoute=url=>url==='/'||url==='/how-to-play/';
+export const isIndexableRoute=url=>url==='/'||url==='/how-to-play/'||url==='/pricing/';

@@ -20,7 +20,8 @@
       "/api/share-cards",
       "/share/*",
       "/api/auth/*",
-      "/api/account/*"
+      "/api/account/*",
+      "/api/billing/*"
     ],
     "directory": "./dist-production",
     "not_found_handling": "404-page",
@@ -37,5 +38,9 @@
       "database_name": "folkplay-accounts",
       "database_id": "f5b017ad-be25-4cc0-8bbc-2ffdf91ae36b"
     }
-  ]
+  ],
+  "vars": {
+    "BILLING_READY": "1",
+    "STRIPE_MODE": "disabled"
+  }
 }

@@ -14,10 +14,10 @@ export type Age='unknown'|'accepted'|'denied';
 export interface Settings { sound:boolean; volume:number; subtitles:boolean; quality:'auto'|'low'|'high'; reduceMotion:boolean }
 export interface Award {base:number;bonus:number;total:number;kind:'product'|'vendor'|'miss';streak:number;headCapped:boolean}
 export interface Round { id:string; mode:Mode; createdAt:number; ringsLeft:number; throws:number; settledThrows?:number; hits:number; score:number; lastShot:string|null; pendingShot:string|null; pendingThrow?:PendingThrow|null; catches:string[]; status:'active'|'complete'|'expired'|'abandoned';physicsVersion?:PhysicsVersion;streak?:number;bestStreak?:number;vendorHits?:number;vendorScoredHits?:number;lastAward?:Award;cleared?:string[];finishedAt?:number;ringScale?:number;landedRings?:RingLanding[] }
-export interface Daily { day:string; loginClaimed:boolean; throws:number; rounds:number; missions:string[];shareStarted?:boolean;shareClaimed?:boolean }
+export interface Daily { day:string; loginClaimed:boolean; throws:number; rounds:number; missions:string[];shareStarted?:boolean;shareClaimed?:boolean;loginCoinsGranted?:number }
 export interface Receipt { id:string; fingerprint:string; kind:string; at:number }
 export interface SpecialBest {score:number;rings:number;elapsedMs:number}
-export interface Progress { version:1; revision:number; age:Age; coins:number; inventory:number; round:Round|null; collection:Record<string,number>; daily:Daily; settings:Settings; receipts:Receipt[];scoreBook?:ScoreBook;previewCreditGranted?:boolean;specialBests?:Partial<Record<'clear'|'shower'|'magic',SpecialBest>> }
+export interface Progress { version:1; revision:number; age:Age; coins:number; inventory:number; round:Round|null; collection:Record<string,number>; daily:Daily; settings:Settings; receipts:Receipt[];scoreBook?:ScoreBook;previewCreditGranted?:boolean;vipUntil?:number;specialBests?:Partial<Record<'clear'|'shower'|'magic',SpecialBest>> }
 export type Command =
  | {type:'preview-credit';initial?:boolean}
  | {type:'age'; value:'accepted'|'denied'}
@@ -56,9 +56,11 @@ export function validProgress(v:unknown):v is Progress {
  if(s.version!==1||!integer(s.revision)||!['unknown','accepted','denied'].includes(s.age)||!integer(s.coins)||!integer(s.inventory)||!validSettings(s.settings))return false;
  if(!s.daily||!/^\d{4}-\d{2}-\d{2}$/.test(s.daily.day)||!integer(s.daily.throws)||!integer(s.daily.rounds)||typeof s.daily.loginClaimed!=='boolean'||!Array.isArray(s.daily.missions)||!s.daily.missions.every(x=>RULES.coins.missions.some(m=>m.id===x)))return false;
  if((s.daily.shareStarted!==undefined&&typeof s.daily.shareStarted!=='boolean')||(s.daily.shareClaimed!==undefined&&typeof s.daily.shareClaimed!=='boolean')||(s.daily.shareClaimed&&!s.daily.shareStarted))return false;
+ if(s.daily.loginCoinsGranted!==undefined&&(![50,100].includes(s.daily.loginCoinsGranted)||!s.daily.loginClaimed))return false;
  if(!s.collection||typeof s.collection!=='object'||Array.isArray(s.collection)||!Object.entries(s.collection).every(([id,n])=>!!productById(id)&&integer(n)))return false;
  if(!Array.isArray(s.receipts)||s.receipts.length>100||!s.receipts.every(r=>r&&typeof r.id==='string'&&r.id.length<=120&&typeof r.fingerprint==='string'&&typeof r.kind==='string'&&integer(r.at)))return false;
  if(s.previewCreditGranted!==undefined&&typeof s.previewCreditGranted!=='boolean')return false;
+ if(s.vipUntil!==undefined&&!integer(s.vipUntil))return false;
  if(s.scoreBook!==undefined&&!validScoreBook(s.scoreBook))return false;
  if(s.specialBests&&(!Object.entries(s.specialBests).every(([mode,b])=>isSpecial(mode)&&b&&integer(b.score)&&integer(b.rings)&&integer(b.elapsedMs))))return false;
  const r=s.round;if(r===null)return true;
@@ -79,7 +81,7 @@ export function validProgress(v:unknown):v is Progress {
  if(r.pendingThrow&&(!Number.isFinite(r.pendingThrow.x)||Math.abs(r.pendingThrow.x)>1||!Number.isFinite(r.pendingThrow.power)||r.pendingThrow.power<0||r.pendingThrow.power>1||!integer(r.pendingThrow.step)||r.pendingThrow.step>2160||r.pendingThrow.shot!==r.pendingShot||!['rapier-0.21-v1','rapier-0.21-v3','rapier-0.21-v4','rapier-0.21-v5','rapier-0.21-v6','rapier-0.21-v7','rapier-0.21-v8','rapier-0.21-v9','rapier-0.21-v10','rapier-0.21-v11'].includes(r.pendingThrow.physicsVersion)))return false;
  return !!r&&typeof r.id==='string'&&['classic','clear','shower','magic'].includes(r.mode)&&integer(r.createdAt)&&integer(r.ringsLeft)&&integer(r.throws)&&integer(r.hits)&&r.hits<=r.throws&&integer(r.score)&&Array.isArray(r.catches)&&r.catches.every(id=>!!productById(id))&&(r.pendingShot===null||typeof r.pendingShot==='string')&&(r.lastShot===null||typeof r.lastShot==='string')&&['active','complete','expired','abandoned'].includes(r.status)&&(isClearing(r.mode)?r.ringsLeft===0:r.ringsLeft+r.throws===(r.mode==='shower'?SPECIAL_RULES.shower.rings:RULES.rings.classicPerRound));
 }
-export function applyCommand(previous:Progress,cmd:Command,id:string,time:number,allowPreviewCredit=false):Progress {
+export function applyCommand(previous:Progress,cmd:Command,id:string,time:number,allowPreviewCredit=false,dailyLoginCoins:number=RULES.coins.dailyLoginFree):Progress {
  if(!id||id.length>120||!Number.isSafeInteger(time)||time<0)throw new DomainError('invalid','Invalid operation.');
  const fingerprint=JSON.stringify(cmd);const prior=previous.receipts.find(r=>r.id===id);
  if(prior){if(prior.fingerprint!==fingerprint)throw new DomainError('id-conflict','This request ID belongs to a different action.');return previous;}
@@ -95,7 +97,12 @@ export function applyCommand(previous:Progress,cmd:Command,id:string,time:number
   if(s.coins<pack.coins)throw new DomainError('coins-low','Not enough coins for this pack.');
   s.coins-=pack.coins;s.inventory+=pack.rings;break;
  }
- case 'login':if(s.daily.loginClaimed)throw new DomainError('claimed','Your login coins have already been claimed for this UTC day.');s.daily.loginClaimed=true;s.coins+=RULES.coins.dailyLoginFree;break;
+ case 'login':{
+  if(![50,100].includes(dailyLoginCoins))throw new DomainError('invalid','Invalid check-in entitlement.');
+  const granted=s.daily.loginCoinsGranted??(s.daily.loginClaimed?50:0),difference=dailyLoginCoins-granted;
+  if(difference<=0)throw new DomainError('claimed','Your login coins have already been claimed for this UTC day.');
+  s.daily.loginClaimed=true;s.daily.loginCoinsGranted=dailyLoginCoins;s.coins+=difference;break;
+ }
  case 'share-start':s.daily.shareStarted=true;break;
  case 'share-claim':
   if(s.daily.shareClaimed)throw new DomainError('claimed','Your sharing reward has already been claimed for this UTC day.');

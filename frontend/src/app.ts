@@ -1,3 +1,6 @@
+import {PricingContent} from './pricing-page.js';
+import {loadBilling,billingRequest,BillingError} from './billing-client.js';
+import type {BillingStatus} from './billing-catalog.js';
 import {accountSession,importAccount,accountRemote,logoutAccount} from './account.js';
 import type {AccountUser} from './account.js';
 import {availableRings} from './ring-balance.js';
@@ -8,7 +11,7 @@ import type {GameLayout} from './game/device-layout.js';
 import {renderPage,button,escapeHTML,href,SPECIAL_MODES,MobileOrientationPrompt,ScoreResult,ScoreHistory} from './components.js';
 import {productById} from './catalog.js';
 import {RULES} from './rules.js';
-import {CLASSIC_COMPLETION,DAILY_COIN_MAX,dailyTasks,taskReadyCount} from './daily-tasks.js';
+import {CLASSIC_COMPLETION,dailyCoinMax,dailyTasks,taskReadyCount} from './daily-tasks.js';
 import {dailyAt,DomainError,isExpired,newProgress,applyCommand} from './model.js';
 import type {Command,Mode,Settings} from './model.js';
 import {ProgressStore,STORAGE_KEY,BACKUP_KEY} from './store.js';
@@ -27,6 +30,7 @@ const physicsLab=(route==='/__dev/game/'||currentLab)&&CONFIG.stage==='frontend-
 const localTestCredits=CONFIG.stage==='frontend-preview'&&['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&(physicsLab||inLab||route==='/'||route==='/games/ring-toss/');
 const progressKey=inLab?'folkplay.frontend-preview.v1':physicsLab?(currentLab?'folkplay.physics-lab.'+route.split('/')[3]:'folkplay.physics-lab.v4'):STORAGE_KEY;
 let activeProgressKey=progressKey;
+let billingStatus:BillingStatus|null=null,billingMessage='',billingBusy=false,billingChecking=true;
 let accountUser:AccountUser|null=null,accountChecking=CONFIG.stage==='production',accountUnavailable=false,accountMessage='';
 const site=document.getElementById('site')!;
 const dialog=document.getElementById('app-dialog') as HTMLDialogElement;
@@ -177,7 +181,7 @@ function repaint():void {
  if(route==='/collection/'){repaintCollection();updateAccountUi();engine.configure(state().settings);document.documentElement.dataset.reduceMotion=String(state().settings.reduceMotion);return;}
  const focus=(document.activeElement as HTMLElement|null)?.dataset.action;
  const retained=!inLab?site.querySelector('#game-viewport'):null;
- site.innerHTML=renderPage(route,state(),localTestCredits);updateAccountUi();
+ site.innerHTML=renderPage(route,state(),localTestCredits);updateAccountUi();renderBillingUi();
  syncMenu();
  const powerPercent=state().round?.status==='active'?Math.round(aim.power*100):0;
  const power=site.querySelector<HTMLInputElement>('#throw-power');if(power)power.value=String(powerPercent);const powerLabel=site.querySelector('#throw-power-value');if(powerLabel)powerLabel.textContent=powerPercent+'%';
@@ -284,7 +288,7 @@ function renderModal():void {
  if(modal==='daily'){
   const day=dailyAt(s,Date.now());
   const tasks=dailyTasks(s).map(t=>`<div class="task-row"><div>${t.title}<small>${t.id==='checkin'?(t.claimed?'Claimed today':'Ready today'):t.id==='share'?'Post, return and self-confirm once today':`${t.count} / ${t.goal} ${t.id==='throws-10'?'valid throws':'completed'}`}</small></div>${button(t.claimed?'Claimed':t.id==='share'?`Share · +${t.coins}`:`Claim ${t.coins}`,t.action,'primary',disabled||t.claimed||(!t.ready&&t.id!=='share'))}</div>`).join('');
-  panel('Your daily coins',`<div class="eyebrow">UTC day ${day.day} · Up to ${DAILY_COIN_MAX} coins</div>${tasks}<p class="safe-note">${CLASSIC_COMPLETION} Each reward can be claimed once per UTC day. Sharing is self-confirmed, without checking the social post.</p>${success?`<p class="inline-status" role="status">${escapeHTML(success)}</p>`:''}`,button('Back to the stall','close','primary',disabled),true);return;
+  panel('Your daily coins',`<div class="eyebrow">UTC day ${day.day} · Up to ${dailyCoinMax(s)} coins</div>${tasks}<p class="safe-note">${CLASSIC_COMPLETION} Each reward can be claimed once per UTC day. Sharing is self-confirmed, without checking the social post.</p>${success?`<p class="inline-status" role="status">${escapeHTML(success)}</p>`:''}`,button('Back to the stall','close','primary',disabled),true);return;
  }
  if(modal==='share'){
   const day=dailyAt(s,Date.now()),claimed=!!day.shareClaimed,ready=!!shareFile&&!sharePreparing,locked=disabled||!ready||sharePublishing;
@@ -375,7 +379,8 @@ async function dispatch(action:string):Promise<void> {
    if(deviceLayout==='mobile-landscape'){menuCollapsed=true;tasksCollapsed=true;cancelGesture();syncTasks();}return;
   }
   if(action==='upcoming-login'||action==='account'){openModal('account',action);return;}
- if(action==='google-login'){if(busy||state().round?.pendingShot){toast('Wait for the current throw to settle before logging in.');return;}location.assign('/api/auth/google/start');return;}
+ if(action.startsWith('buy:')||action.startsWith('check-order:')||action==='billing-portal'){await dispatchBilling(action);return;}
+ if(action==='google-login'){if(busy||state().round?.pendingShot){toast('Wait for the current throw to settle before logging in.');return;}if(route==='/pricing/')try{sessionStorage.setItem('folkplay.login-return','/pricing/');}catch{}location.assign('/api/auth/google/start');return;}
  if(action==='account-retry'){await loadAccount();return;}
  if(action==='account-logout'){if(busy||state().round?.pendingShot){toast('Wait for the current throw to settle before logging out.');return;}try{await logoutAccount();localStorage.removeItem('folkplay.account-id');location.assign('/');}catch{toast('Logout could not be confirmed. Please retry.');}return;}
  if(action==='upcoming-pricing'){
@@ -421,8 +426,8 @@ async function dispatch(action:string):Promise<void> {
   const offer=RULES.rings.packages.find(p=>p.id===classicPack)!;
   await transact({type:'exchange',pack:classicPack},()=>{modal='classic-intro';success='';announce(`${offer.rings} rings added. Ready to start.`);});return;
  }
- if(action==='inline-login'){if(await acceptGameAge())await transact({type:'login'},()=>{success='50 coins added.';announce(success);});return;}
- if(action==='claim-login'){if(requireAge())await transact({type:'login'},()=>{success='50 check-in coins added.';analytics.event('daily_reward_claimed',{count:50});if(modal)announce(success);else taskRewardFeedback(success);});return;}
+ if(action==='inline-login'){if(await acceptGameAge())await transact({type:'login'},()=>{success='Check-in coins added.';announce(success);});return;}
+ if(action==='claim-login'){const coins=dailyTasks(state())[0]!.coins;if(requireAge())await transact({type:'login'},()=>{success=coins+' check-in coins added.';analytics.event('daily_reward_claimed',{count:coins});if(modal)announce(success);else taskRewardFeedback(success);});return;}
  if(action.startsWith('mission:')){if(requireAge())await transact({type:'mission',mission:action.slice(8)},()=>{success='Task reward added to your coins.';if(modal)announce(success);else taskRewardFeedback(success);});return;}
  if(action==='share'){if(requireAge('share')){shareCardUrl='';success='';openModal('share',action);}return;}
  if(action==='share-refresh'){if(requireAge('share'))void prepareShareImage();return;}
@@ -656,10 +661,50 @@ async function loadAccount():Promise<void>{
   const hadAccount=!!localStorage.getItem('folkplay.account-id')||new URL(location.href).searchParams.get('auth')==='signed-in';
   accountUnavailable=hadAccount;accountMessage='Account service is unavailable. Please retry.';
  }finally{
-  accountChecking=false;repaint();if(modal==='account')renderModal();syncGamePause();
+  accountChecking=false;repaint();if(modal==='account')renderModal();syncGamePause();if(route==='/pricing/')void refreshBilling();
  }
  const status=new URL(location.href).searchParams.get('auth');
  if(status){const clean=new URL(location.href);clean.searchParams.delete('auth');history.replaceState(history.state,'',clean.pathname+clean.search+clean.hash);if(status!=='signed-in'){accountMessage=status==='cancelled'?'Google login was cancelled. Your guest progress is unchanged.':'Google login could not finish. Please retry.';openModal('account');}else if(accountUser)toast('Logged in. Your account progress is ready.');}
+ if(status==='signed-in'&&accountUser){try{if(sessionStorage.getItem('folkplay.login-return')==='/pricing/'){sessionStorage.removeItem('folkplay.login-return');location.assign('/pricing/');return;}}catch{}}
  if(accountUser&&isGame()&&state().round?.status==='active'&&!modal){if(isExpired(state().round,Date.now()))openModal('expired');else if(state().round?.pendingShot)openModal('resume');}
 }
 void loadAccount();
+if(route==='/pricing/'&&CONFIG.stage!=='production')void refreshBilling();
+
+function renderBillingUi():void{
+ const root=document.getElementById('pricing-root');if(!root)return;
+ const focused=(document.activeElement as HTMLElement)?.dataset.action;
+ root.innerHTML=PricingContent(state(),billingStatus,billingMessage,billingBusy,billingChecking);
+ if(focused?.startsWith('buy:')||focused?.startsWith('check-order:'))focusAction(focused);
+}
+async function refreshBilling():Promise<void>{
+ if(route!=='/pricing/')return;
+ try{billingStatus=await loadBilling();}catch{billingMessage='Purchase availability could not be loaded. Please refresh to retry.';}
+ finally{billingChecking=false;renderBillingUi();}
+ const order=new URL(location.href).searchParams.get('order');
+ if(order&&/^buy-[a-f0-9-]{36}$/.test(order)&&billingStatus?.user){const clean=new URL(location.href);clean.searchParams.delete('order');history.replaceState(history.state,'',clean.pathname+clean.search+clean.hash);await dispatchBilling('check-order:'+order);}
+ if(new URL(location.href).searchParams.get('checkout')==='cancelled'){billingMessage='Checkout cancelled. No coins were added.';renderBillingUi();}
+}
+async function dispatchBilling(action:string):Promise<void>{
+ if(billingBusy)return;
+ if(!accountUser){openModal('account');return;}
+ if(action.startsWith('buy:')&&!billingStatus?.enabled){billingMessage='Purchases are not open yet. Your balance has not changed.';renderBillingUi();return;}
+ if(action.startsWith('buy:')&&state().age!=='accepted'){if(!document.querySelector<HTMLInputElement>('#pricing-age')?.checked){billingMessage='Confirm you are 18 or older before purchasing.';renderBillingUi();return;}if(!await transact({type:'age',value:'accepted'}))return;}
+ billingBusy=true;billingMessage='';renderBillingUi();
+ try{
+  if(action==='billing-portal'){
+   const result=await billingRequest('portal',{});const target=new URL(String(result.url));if(target.origin!=='https://billing.stripe.com')throw new Error('Invalid billing destination.');location.assign(target.href);return;
+  }
+  if(action.startsWith('buy:')){
+   const product=action.slice(4),key='folkplay.checkout.'+product;let id=sessionStorage.getItem(key);if(!id){id='buy-'+crypto.randomUUID();sessionStorage.setItem(key,id);}
+   const result=await billingRequest('checkout',{product,id});const target=new URL(String(result.url));if(target.origin!=='https://checkout.stripe.com')throw new Error('Invalid checkout destination.');location.assign(target.href);return;
+  }
+  if(action.startsWith('check-order:')){
+   const result=await billingRequest('check-order',{order:action.slice(12)}),order=result.order as {product:string;status:string};
+   billingMessage=order.status==='paid'?'Payment confirmed. Your account is up to date.':order.status==='pending'?'Payment is still being confirmed. Check this original order again; you do not need to buy again.':'Order status: '+order.status.replaceAll('_',' ')+'.';
+   if(order.status==='paid'){sessionStorage.removeItem('folkplay.checkout.'+order.product);await loadAccount();}
+   billingStatus=await loadBilling();
+  }
+ }catch(error){if(error instanceof BillingError&&error.code==='new-order'&&action.startsWith('buy:'))sessionStorage.removeItem('folkplay.checkout.'+action.slice(4));billingMessage=error instanceof Error?error.message:'Payment could not be confirmed. Check your original order before retrying.';}
+ finally{billingBusy=false;renderBillingUi();}
+}

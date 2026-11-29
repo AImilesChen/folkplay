@@ -4,11 +4,14 @@ import {RULES} from './rules.js';
 
 export const CLASSIC_COMPLETION='Throw all 20 Classic Toss rings and wait for the final result. Misses count; ending early does not.';
 export const DAILY_COIN_MAX=RULES.coins.dailyLoginFree+RULES.coins.missionDailyMax+RULES.coins.dailyShare;
+export const dailyLoginEntitlement=(s:Progress,time=Date.now())=>(s.vipUntil||0)>time?100:50;
+export const dailyCoinMax=(s:Progress,time=Date.now())=>dailyLoginEntitlement(s,time)+RULES.coins.missionDailyMax+RULES.coins.dailyShare;
 export const GAME_SHARE={title:'TAOQUAN · FolkPlay',text:'Try TAOQUAN, a Chinese night-market ring-toss game on FolkPlay.',url:'https://folkplay.org/'};
 export interface DailyTask {id:string;title:string;coins:number;count:number;goal:number;claimed:boolean;ready:boolean;action:string;icon:'checkin'|'ring'|'trophy'|'share'}
 export function dailyTasks(s:Progress,time=Date.now()):DailyTask[]{
  const d=dailyAt(s,time);
- const tasks:DailyTask[]=[{id:'checkin',title:'Daily check-in',coins:RULES.coins.dailyLoginFree,count:d.loginClaimed?1:0,goal:1,claimed:d.loginClaimed,ready:!d.loginClaimed,action:'claim-login',icon:'checkin'}];
+ const entitlement=dailyLoginEntitlement(s,time),granted=d.loginCoinsGranted??(d.loginClaimed?50:0),claimed=granted>=entitlement;
+ const tasks:DailyTask[]=[{id:'checkin',title:'Daily check-in',coins:claimed?entitlement:entitlement-granted,count:claimed?1:0,goal:1,claimed,ready:!claimed,action:'claim-login',icon:'checkin'}];
  for(const mission of RULES.coins.missions){
   const goal=mission.id==='throws-10'?10:mission.id==='rounds-1'?1:2,count=mission.id==='throws-10'?d.throws:d.rounds,claimed=d.missions.includes(mission.id);
   tasks.push({id:mission.id,title:mission.id==='throws-10'?'Throw 10 rings':`Finish ${goal} classic ${goal===1?'round':'rounds'}`,coins:mission.coins,count:Math.min(count,goal),goal,claimed,ready:count>=goal&&!claimed,action:`mission:${mission.id}`,icon:mission.id==='throws-10'?'ring':'trophy'});

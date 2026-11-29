@@ -2,10 +2,15 @@ import {createRemoteJWKSet,jwtVerify} from 'jose';
 import type {JWTPayload} from 'jose';
 import {applyCommand,DomainError,newProgress,validProgress} from '../model.js';
 import type {Command,Progress} from '../model.js';
+import {membership} from './membership.js';
 
-interface Statement {bind(...values:unknown[]):Statement;first<T=Record<string,unknown>>():Promise<T|null>;run():Promise<{meta:{changes:number}}>}
-export interface AuthEnv {AUTH_DB?:{prepare(sql:string):Statement};GOOGLE_CLIENT_ID?:string;GOOGLE_CLIENT_SECRET?:string}
+export interface Statement {bind(...values:unknown[]):Statement;first<T=Record<string,unknown>>():Promise<T|null>;all?<T=Record<string,unknown>>():Promise<{results:T[]}>;run():Promise<{meta:{changes:number}}>}
+export interface AuthEnv {AUTH_DB?:{prepare(sql:string):Statement;batch?(statements:Statement[]):Promise<unknown[]>};GOOGLE_CLIENT_ID?:string;GOOGLE_CLIENT_SECRET?:string;BILLING_READY?:string}
 interface User {id:string;email:string;name:string;progress:string|null;revision:number}
+export async function sessionUser(req:Request,env:AuthEnv):Promise<User|null>{
+ const raw=cookie(req,cookieName(new URL(req.url),'session'));if(!env.AUTH_DB||!/^[a-f0-9]{64}$/.test(raw))return null;
+ return env.AUTH_DB.prepare('SELECT u.id,u.email,u.name,u.progress,u.revision FROM account_sessions s JOIN account_users u ON s.user_id=u.id WHERE s.token_hash=? AND s.expires>?').bind(await hash(raw),Date.now()).first<User>();
+}
 const privateHeaders={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'};
 const reply=(body:unknown,status=200)=>Response.json(body,{status,headers:privateHeaders});
 const random=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
@@ -75,7 +80,7 @@ export async function handleAuth(req:Request,env:AuthEnv,deps:{fetch?:typeof fet
  }
  const raw=cookie(req,cookieName(url,'session')),sessionHash=raw?await hash(raw):'';
  const user=/^[a-f0-9]{64}$/.test(raw)?await db.prepare('SELECT u.id,u.email,u.name,u.progress,u.revision FROM account_sessions s JOIN account_users u ON s.user_id=u.id WHERE s.token_hash=? AND s.expires>?').bind(sessionHash,now).first<User>():null;
- if(path==='/api/auth/session'&&req.method==='GET')return reply({user:user?publicUser(user):null,progress:user?.progress?JSON.parse(user.progress):null});
+ if(path==='/api/auth/session'&&req.method==='GET')return reply({user:user?publicUser(user):null,progress:user?.progress?JSON.parse(user.progress):null,membership:user?await membership(env,user.id):null});
  if(!user)return reply({code:'auth',error:'Your login expired. Log in again to continue saving.'},401);
  if(!sameSite(req,url))return reply({code:'forbidden',error:'Open this action from FolkPlay.'},403);
  if(path==='/api/auth/logout'&&req.method==='POST'){
@@ -86,6 +91,9 @@ export async function handleAuth(req:Request,env:AuthEnv,deps:{fetch?:typeof fet
    if(user.progress)return reply({progress:JSON.parse(user.progress),imported:false});
    const input=await body(req),guest=input.progress;if(!validImport(guest))return reply({code:'invalid',error:'The browser record could not be imported. It has not been changed.'},400);
    const progress=structuredClone(guest);delete progress.previewCreditGranted;
+   // Imported guest resources are promotional, never purchase records or VIP rights.
+   delete progress.daily.loginCoinsGranted;
+   delete progress.vipUntil;
    await db.prepare('UPDATE account_users SET progress=?,revision=?,updated=? WHERE id=? AND progress IS NULL').bind(JSON.stringify(progress),progress.revision,now,user.id).run();
    const stored=await db.prepare('SELECT progress FROM account_users WHERE id=?').bind(user.id).first<{progress:string}>();return reply({progress:JSON.parse(stored!.progress),imported:true});
   }
@@ -98,8 +106,17 @@ export async function handleAuth(req:Request,env:AuthEnv,deps:{fetch?:typeof fet
    if(!validProgress(current))return reply({code:'corrupt',error:'The cloud record needs recovery. No changes were made.'},409);
    if(current.receipts.some(r=>r.id===id)){applyCommand(current,cmd,id,now);return reply({progress:current});}
    if(input.revision!==current.revision)return reply({code:'conflict',error:'Progress changed on another device. The latest cloud record has been loaded.',progress:current},409);
-   const next=applyCommand(current,cmd,id,now);if(!validImport(next))return reply({code:'invalid',error:'The game action could not be saved.'},400);
-   const saved=await db.prepare('UPDATE account_users SET progress=?,revision=?,updated=? WHERE id=? AND revision=?').bind(JSON.stringify(next),next.revision,now,user.id,current.revision).run();
+   const vip=cmd.type==='login'?(await membership(env,user.id,now)).active:false;
+   const next=applyCommand(current,cmd,id,now,false,vip?100:50);if(!validProgress(next)||JSON.stringify(next).length>400000)return reply({code:'invalid',error:'The game action could not be saved.'},400);
+   const save=db.prepare('UPDATE account_users SET progress=?,revision=?,updated=? WHERE id=? AND revision=?').bind(JSON.stringify(next),next.revision,now,user.id,current.revision);
+   let saved:{meta:{changes:number}};
+   if(env.BILLING_READY==='1'&&db.batch&&next.coins<current.coins){
+    const paid=(await db.prepare('SELECT COALESCE(SUM(remaining),0) coins FROM billing_grants WHERE user_id=?').bind(user.id).first<{coins:number}>())?.coins||0;
+    const spend=Math.max(0,current.coins-next.coins-Math.max(0,current.coins-paid));
+    const result=await db.batch([
+     db.prepare('WITH allocation AS MATERIALIZED (SELECT order_id,remaining,COALESCE(SUM(remaining) OVER (ORDER BY created,order_id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING),0) prior FROM billing_grants WHERE user_id=?) UPDATE billing_grants SET remaining=(SELECT MAX(0,a.remaining-MAX(0,?-a.prior)) FROM allocation a WHERE a.order_id=billing_grants.order_id) WHERE user_id=? AND EXISTS(SELECT 1 FROM account_users WHERE id=? AND revision=?)').bind(user.id,spend,user.id,user.id,current.revision),save
+    ]);saved=result[1] as {meta:{changes:number}};
+   }else saved=await save.run();
    if(!saved.meta.changes){const latest=await db.prepare('SELECT progress FROM account_users WHERE id=?').bind(user.id).first<{progress:string}>();return reply({code:'conflict',error:'Progress changed on another device. Please retry after reviewing it.',progress:JSON.parse(latest!.progress)},409);}
    return reply({progress:next});
   }

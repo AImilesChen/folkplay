@@ -11,7 +11,8 @@
       "/api/share-cards",
       "/share/*",
       "/api/auth/*",
-      "/api/account/*"
+      "/api/account/*",
+      "/api/billing/*"
     ]
   },
   "d1_databases": [
