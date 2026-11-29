@@ -2,6 +2,12 @@
   "name": "folkplay",
   "account_id": "77bc392d46985cd3425691358f5e8a77",
   "compatibility_date": "2026-11-27",
+  "main": "./worker/share-cards.mjs",
+  "triggers": {
+    "crons": [
+      "17 * * * *"
+    ]
+  },
   "routes": [
     {
       "custom_domain": true,
@@ -9,8 +15,20 @@
     }
   ],
   "assets": {
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/share-cards",
+      "/share/*"
+    ],
     "directory": "./dist-production",
     "not_found_handling": "404-page",
     "html_handling": "auto-trailing-slash"
-  }
+  },
+  "d1_databases": [
+    {
+      "binding": "SHARE_DB",
+      "database_name": "folkplay-share-cards",
+      "database_id": "082010d1-7ed4-4da8-b750-5e160c0f0aa3"
+    }
+  ]
 }

@@ -75,7 +75,8 @@ test('task dock keeps five actions but sends long rules to the readable guide',(
  const html=DailyTaskDock(player());assert.equal((html.match(/data-task-id=/g)||[]).length,5);assert(html.includes('data-action="toggle-tasks"'));assert(html.includes('data-action="close-tasks"'));assert(!html.includes(CLASSIC_COMPLETION));assert(!html.includes('Rules & reset'));assert(html.includes('href="/how-to-play/#coins"'));assert(html.includes('Share on social media'));
 });
 
-test('claimed tasks remain visible with five distinct icons and no completed accordion',()=>{
+test('claimed tasks remain visible with five distinct icons and no completed accordion',t=>{
+ t.mock.method(Date,'now',()=>now);
  let s=act(player(),{type:'exchange',pack:'rings-100'});s=finish(finish(s));
  s=act(s,{type:'login'});for(const mission of ['throws-10','rounds-1','rounds-2'])s=act(s,{type:'mission',mission});
  const html=DailyTaskDock(s);

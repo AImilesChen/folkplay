@@ -1,11 +1,11 @@
 import {dragAim} from './game/launch.js';
-import {createGameShareImage,imageShareData,canShareImage} from './share-image.js';
+import {createGameShareImage,imageShareData,canShareImage,publishShareCard,platformShareUrl} from './share-image.js';
 import {gameLayout,blocksGameInput,mobileTouchDevice} from './game/device-layout.js';
 import type {GameLayout} from './game/device-layout.js';
 import {renderPage,button,escapeHTML,href,SPECIAL_MODES,MobileOrientationPrompt,ScoreResult,ScoreHistory} from './components.js';
 import {productById} from './catalog.js';
 import {RULES} from './rules.js';
-import {CLASSIC_COMPLETION,DAILY_COIN_MAX,GAME_SHARE,dailyTasks,taskReadyCount} from './daily-tasks.js';
+import {CLASSIC_COMPLETION,DAILY_COIN_MAX,dailyTasks,taskReadyCount} from './daily-tasks.js';
 import {dailyAt,DomainError,isExpired,newProgress,applyCommand} from './model.js';
 import type {Command,Mode,Settings} from './model.js';
 import {ProgressStore,STORAGE_KEY,BACKUP_KEY} from './store.js';
@@ -63,15 +63,16 @@ const taskPreferenceKey=progressKey+'.tasks-collapsed';
 let tasksCollapsed=innerWidth<1500||deviceLayout.startsWith('mobile-');
 try{const saved=localStorage.getItem(taskPreferenceKey);if(saved==='true'||saved==='false')tasksCollapsed=saved==='true';}catch{/* Keep the responsive default. */}
 if(deviceLayout.startsWith('mobile-'))tasksCollapsed=true;
-let shareConfirmed=false;
+let shareCardUrl='',sharePublishing=false,shareMode='classic',shareScore=0;
 let shareFile:File|null=null,sharePreview='',shareError='',sharePreparing=false,shareRequest=0;
 async function prepareShareImage():Promise<void>{
- if(sharePreparing)return;
- const request=++shareRequest;sharePreparing=true;shareError='';shareFile=null;shareConfirmed=false;
+ if(sharePreparing||sharePublishing)return;
+ const request=++shareRequest;sharePreparing=true;shareError='';shareFile=null;shareCardUrl='';
  if(sharePreview)URL.revokeObjectURL(sharePreview);sharePreview='';if(modal==='share')renderModal();
  try{
   const frame=engine.captureFrame?.();if(!frame)throw new Error('Open the game and wait for it to load, then retry.');
-  const round=state().round,file=await createGameShareImage(frame,MODE_LABELS[round?.mode??'classic'],round?.score??0);
+  const round=state().round;shareMode=round?.mode??'classic';shareScore=round?.score??0;
+  const file=await createGameShareImage(frame,MODE_LABELS[shareMode as Mode],shareScore);
   if(request!==shareRequest)return;shareFile=file;sharePreview=URL.createObjectURL(file);
  }catch(error){shareError=error instanceof Error?error.message:'The screenshot could not be prepared.';}
  finally{if(request===shareRequest){sharePreparing=false;if(modal==='share')renderModal();}}
@@ -276,9 +277,12 @@ function renderModal():void {
   panel('Your daily coins',`<div class="eyebrow">UTC day ${day.day} · Up to ${DAILY_COIN_MAX} coins</div>${tasks}<p class="safe-note">${CLASSIC_COMPLETION} Each reward can be claimed once per UTC day. Sharing is self-confirmed, without checking the social post.</p>${success?`<p class="inline-status" role="status">${escapeHTML(success)}</p>`:''}`,button('Back to the stall','close','primary',disabled),true);return;
  }
  if(modal==='share'){
-  const day=dailyAt(s,Date.now()),claimed=!!day.shareClaimed,ready=!!shareFile&&!sharePreparing;
-  const preview=sharePreview?`<figure class="share-image-preview"><img src="${sharePreview}" alt="Your current TAOQUAN game screenshot with confirmed points and folkplay.org"><figcaption>Your game · Ready to share</figcaption></figure>`:`<div class="share-image-wait" role="status">${sharePreparing?'Preparing your game screenshot…':escapeHTML(shareError||'Preparing your game screenshot…')}${shareError?button('Retry screenshot','share-refresh'):''}</div>`;
-  panel('Share your game',`${preview}<div class="share-options">${shareFile&&canShareImage(shareFile)?button('Share screenshot','share-device','primary',disabled||claimed||!ready):''}${button('Save screenshot','share-download','primary',disabled||claimed||!ready)}${button('Copy game link','share-copy','',disabled||claimed)}</div><p class="safe-note">Post the screenshot with ${GAME_SHARE.url} on your social platform. ${shareFile&&!canShareImage(shareFile)?'Save the image first, then attach it to your post.':''}</p>${claimed?'<p class="inline-status" role="status">Sharing reward claimed today.</p>':`<label class="share-post-check"><input id="share-post-confirm" type="checkbox"${shareConfirmed?' checked':''}${!day.shareStarted||!ready?' disabled':''}> I posted this screenshot on social media.</label><details class="share-reward-rules"><summary>Reward rules</summary><p>Confirm after posting to claim 30 coins, once per UTC day. We do not verify social posts. Saving an image or opening Share does not award coins.</p></details>`}${success?`<p class="inline-status" role="status">${escapeHTML(success)}</p>`:''}`,button('Back to game','close')+button(claimed?'Claimed today':'Claim 30 coins','claim-share','primary',disabled||claimed||!ready||!day.shareStarted||!shareConfirmed));return;
+  const day=dailyAt(s,Date.now()),claimed=!!day.shareClaimed,ready=!!shareFile&&!sharePreparing,locked=disabled||!ready||sharePublishing;
+  const social=(id:'facebook'|'x',label:string,icon:string)=>`<button type="button" class="share-platform share-platform--${id}" data-action="share-platform:${id}"${locked?' disabled':''}>${icon}<span>${label}</span><span aria-hidden="true">↗</span></button>`;
+  const facebook='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M14 22v-9h3l.5-4H14V7c0-1 .3-2 2-2h2V1.4A24 24 0 0 0 15 1c-3 0-5 1.9-5 5.4V9H7v4h3v9z"/></svg>';
+  const x='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.9 2H22l-6.8 7.8L23.2 22H17l-4.9-7.4L5.6 22H2.4l8.2-9.4L.8 2h6.4l4.5 6.8L18.9 2zM17.8 20h1.7L6.1 4H4.3z"/></svg>';
+  const preview=sharePreview?`<figure class="share-image-preview"><img src="${sharePreview}" alt="Your TAOQUAN game screenshot"><figcaption>${escapeHTML(MODE_LABELS[shareMode as Mode])} <span>·</span> <strong>${shareScore} points</strong></figcaption></figure>`:`<div class="share-image-wait" role="status">${sharePreparing?'Preparing screenshot…':escapeHTML(shareError||'Screenshot unavailable.')}${shareError?button('Retry','share-refresh'):''}</div>`;
+  panel('Share your game',`${preview}<div class="share-destination"><div class="share-platforms" aria-label="Choose a social platform">${social('facebook','Facebook',facebook)}${social('x','X',x)}</div><p class="share-caption">${escapeHTML(sharePublishing?'Preparing your game card…':success||'Choose a platform. Post, then return here.')}</p><div class="share-secondary">${button('↓ Save image','share-download','',locked)}${shareFile&&canShareImage(shareFile)?button('More sharing','share-device','',locked):''}</div><p class="share-disclosure">Platform sharing creates a public game card for 7 days. <a href="/how-to-play/#coins" target="_blank" rel="noopener">Reward rules ↗</a></p></div>`,claimed?'<p class="share-claimed" role="status">✓ Today’s 30 coins claimed</p>':button('I posted · Claim 30 coins','claim-share','primary',disabled||!ready||sharePublishing||!day.shareStarted));return;
  }
  if(modal==='settings'){
   const fullscreen=button(document.body.classList.contains('game-expanded')?'Exit full screen':'Full screen','fullscreen');
@@ -337,7 +341,7 @@ async function confirmAge():Promise<void> {
   return;
  }
  if(choice==='daily'){success='';openModal('daily');return;}
- if(choice==='share'){shareConfirmed=false;success='';openModal('share');return;}
+ if(choice==='share'){shareCardUrl='';success='';openModal('share');return;}
  if(choice){openModal(isSpecial(choice)?'special:'+choice:'classic-intro');return;}
  menuCollapsed=false;syncMenu();
 }
@@ -406,25 +410,36 @@ async function dispatch(action:string):Promise<void> {
  if(action==='inline-login'){if(await acceptGameAge())await transact({type:'login'},()=>{success='50 coins added.';announce(success);});return;}
  if(action==='claim-login'){if(requireAge())await transact({type:'login'},()=>{success='50 check-in coins added.';analytics.event('daily_reward_claimed',{count:50});if(modal)announce(success);else taskRewardFeedback(success);});return;}
  if(action.startsWith('mission:')){if(requireAge())await transact({type:'mission',mission:action.slice(8)},()=>{success='Task reward added to your coins.';if(modal)announce(success);else taskRewardFeedback(success);});return;}
- if(action==='share'){if(requireAge('share')){shareConfirmed=false;success='';openModal('share',action);}return;}
+ if(action==='share'){if(requireAge('share')){shareCardUrl='';success='';openModal('share',action);}return;}
  if(action==='share-refresh'){if(requireAge('share'))void prepareShareImage();return;}
- if(action==='share-copy'){
-  if(!requireAge('share'))return;
-  try{await navigator.clipboard.writeText(GAME_SHARE.url);success='Link copied. Attach the game screenshot to your post.';renderModal();announce(success);}catch{toast('Copy is unavailable. The website address is printed on the screenshot.');}return;
+ if(action.startsWith('share-platform:')){
+  const platform=action.slice(15);if((platform!=='facebook'&&platform!=='x')||!requireAge('share')||!shareFile||sharePreparing||sharePublishing)return;
+  // Open within the click gesture so asynchronous card creation does not trigger popup blocking.
+  const target=window.open('about:blank','_blank');
+  if(!target){success='Allow pop-ups to open the platform, then try again.';renderModal();return;}
+  target.opener=null;target.document.title='Preparing your FolkPlay game card';target.document.body.textContent='Preparing your game card…';
+  sharePublishing=true;success='';renderModal();
+  try{
+   shareCardUrl=shareCardUrl||await publishShareCard(shareFile,shareMode,shareScore);
+   if(target.closed)throw new Error('Sharing was cancelled. Choose a platform to try again.');
+   target.location.replace(platformShareUrl(platform,shareCardUrl));
+   await transact({type:'share-start'},()=>{success='After publishing, return here to claim 30 coins.';announce(success);});
+  }catch(error){target.close();success=error instanceof Error?error.message:'Sharing could not open. Please retry.';}
+  finally{sharePublishing=false;if(modal==='share')renderModal();}return;
  }
  if(action==='share-download'){
-  if(!requireAge('share')||!shareFile||!sharePreview||sharePreparing)return;
+  if(!requireAge('share')||!shareFile||!sharePreview||sharePreparing||sharePublishing)return;
   const link=document.createElement('a');link.href=sharePreview;link.download=shareFile.name;document.body.append(link);link.click();link.remove();
-  await transact({type:'share-start'},()=>{success='Image ready to save. Post it on social media, then confirm below.';announce(success);});return;
+  success='Image saved. Add it to your social post if you want an image attachment.';renderModal();announce(success);return;
  }
  if(action==='share-device'){
-  if(!requireAge('share')||!shareFile||sharePreparing)return;
-  if(!canShareImage(shareFile)){toast('Save the screenshot, then attach it to your social post.');return;}
-  try{await navigator.share(imageShareData(shareFile));await transact({type:'share-start'},()=>{success='After posting the screenshot, confirm below to claim your coins.';announce(success);});}catch(error){if(!(error instanceof DOMException&&error.name==='AbortError')){success='Image sharing could not open. Save the screenshot and attach it to your post.';renderModal();announce(success);}}return;
+  if(!requireAge('share')||!shareFile||sharePreparing||sharePublishing)return;
+  if(!canShareImage(shareFile)){toast('Save the screenshot and attach it to your post.');return;}
+  try{await navigator.share(imageShareData(shareFile));await transact({type:'share-start'},()=>{success='After publishing, return here to claim 30 coins.';announce(success);});}catch(error){if(!(error instanceof DOMException&&error.name==='AbortError')){success='Sharing could not open. Save the image instead.';renderModal();announce(success);}}return;
  }
  if(action==='claim-share'){
-  if(!shareConfirmed||!shareFile){toast('Prepare and post your game screenshot, then confirm below.');return;}
-  if(requireAge('share'))await transact({type:'share-claim',confirmed:true},()=>{success='30 sharing coins added. Your daily sharing reward is claimed.';announce(success);analytics.event('daily_reward_claimed',{count:30});});return;
+  if(!shareFile||!dailyAt(state(),Date.now()).shareStarted){toast('Choose a platform and publish your game first.');return;}
+  if(requireAge('share'))await transact({type:'share-claim',confirmed:true},()=>{success='30 coins added.';announce(success);analytics.event('daily_reward_claimed',{count:30});});return;
  }
  if(action==='classic'){await startMode(action);return;}
  if(action==='resume'){if(isExpired(state().round,Date.now()))openModal('expired');else {closeModal();if(state().round?.pendingThrow)void runOriginalThrow(state().round!.pendingThrow!);}return;}
@@ -571,13 +586,13 @@ async function labAction(action:string):Promise<void> {
  }
 }
 document.addEventListener('click',e=>{const anchor=(e.target as Element).closest<HTMLAnchorElement>('a[href]');if(returningFromModal&&anchor&&anchor.origin===location.origin){e.preventDefault();queuedNavigation=anchor.href;return;}const target=(e.target as Element).closest<HTMLElement>('[data-action]');if(!target||target instanceof HTMLButtonElement&&target.disabled)return;const action=target.dataset.action;if(action){e.preventDefault();void dispatch(action);}});
-document.addEventListener('change',e=>{const input=e.target as HTMLInputElement;if(input.id==='share-post-confirm'){shareConfirmed=input.checked;const claim=dialog.querySelector<HTMLButtonElement>('[data-action="claim-share"]');if(claim)claim.disabled=!shareConfirmed||busy||!dailyAt(state(),Date.now()).shareStarted;return;}if(input.id==='age-inline-confirm'){inlineAgeAccepted=input.checked;renderModal();return;}if(input.id==='age-confirm'||input.id==='age-dialog-confirm'){const scope=input.id==='age-confirm'?site:dialog;const btn=scope.querySelector<HTMLButtonElement>('[data-action="confirm-age"]');if(btn)btn.disabled=!input.checked;}});
+document.addEventListener('change',e=>{const input=e.target as HTMLInputElement;if(input.id==='age-inline-confirm'){inlineAgeAccepted=input.checked;renderModal();return;}if(input.id==='age-confirm'||input.id==='age-dialog-confirm'){const scope=input.id==='age-confirm'?site:dialog;const btn=scope.querySelector<HTMLButtonElement>('[data-action="confirm-age"]');if(btn)btn.disabled=!input.checked;}});
 dialog.addEventListener('cancel',e=>{e.preventDefault();closeModal();});
 window.addEventListener('popstate',()=>{if(returningFromModal){returningFromModal=false;dialog.dataset.navigation='closed';if(queuedNavigation){const url=queuedNavigation;queuedNavigation=null;queuedModal=null;location.assign(url);return;}const next=queuedModal;queuedModal=null;if(next)openModal(next.name,next.trigger);return;}if(dialog.open)closeModal(true);});
 window.addEventListener('resize',()=>{const notice=document.querySelector<HTMLElement>('.preview-notice');if(notice)document.documentElement.style.setProperty('--preview-height',notice.offsetHeight+'px');if(dragging){cancelGesture();announce('Throw cancelled because the viewport changed. No ring was used.');}syncDeviceLayout();});
 touchPointer.addEventListener('change',syncDeviceLayout);
 window.addEventListener('storage',e=>{if(e.key===progressKey&&!busy&&!store.pending){try{store.query();repaint();if(modal)renderModal();toast('Progress updated from another tab.');}catch{success='Progress could not be read from another tab.';openModal('save-error');}}});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){syncGamePause();cancelGesture();pageWasHidden=true;vendorFeedback.dismiss();void audio?.suspend();}else{syncDeviceLayout();const day=new Date().toISOString().slice(0,10);if(day!==currentDay){currentDay=day;shareConfirmed=false;repaint();if(modal==='daily'||modal==='share')renderModal();}if(pageWasHidden&&isGame()&&isExpired(state().round,Date.now()))openModal('expired');pageWasHidden=false;}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){syncGamePause();cancelGesture();pageWasHidden=true;vendorFeedback.dismiss();void audio?.suspend();}else{syncDeviceLayout();const day=new Date().toISOString().slice(0,10);if(day!==currentDay){currentDay=day;shareCardUrl='';repaint();if(modal==='daily'||modal==='share')renderModal();}if(pageWasHidden&&isGame()&&isExpired(state().round,Date.now()))openModal('expired');pageWasHidden=false;}});
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)document.body.classList.remove('game-expanded');});
 window.addEventListener('pagehide',()=>{if(sharePreview)URL.revokeObjectURL(sharePreview);shareRequest++;dragging=null;vendorFeedback.dispose();unsubscribeEngine();engine.dispose();});
 try{const saved=localStorage.getItem('folkplay.analytics-choice');if(saved==='accepted'||saved==='rejected')analytics.setConsent(saved);}catch{/* Default remains unset and no tracker loads. */}
@@ -592,7 +607,7 @@ if(physicsLab)setInterval(()=>{const el=document.getElementById('engine-diagnost
 
 if(localTestCredits&&store.status==='ready'&&!state().previewCreditGranted)void transact({type:'preview-credit',initial:true},()=>toast('5,000 test coins added. Local playtest only.'));
 
-window.setInterval(()=>{const day=new Date().toISOString().slice(0,10);if(day!==currentDay&&!busy&&!dragging&&!state().round?.pendingShot){currentDay=day;shareConfirmed=false;repaint();if(modal==='daily'||modal==='share')renderModal();}},30000);
+window.setInterval(()=>{const day=new Date().toISOString().slice(0,10);if(day!==currentDay&&!busy&&!dragging&&!state().round?.pendingShot){currentDay=day;shareCardUrl='';repaint();if(modal==='daily'||modal==='share')renderModal();}},30000);
 
 document.addEventListener('keydown',e=>{
  if(e.key!=='Escape'||dialog.open)return;

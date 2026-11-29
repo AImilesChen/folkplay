@@ -1,5 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {platformShareUrl} from '../.compiled/share-image.js';
 import {imageShareData,canShareImage} from '../.compiled/share-image.js';
 import {ThreeRapierEngine} from '../.compiled/game/three-engine.js';
 
@@ -20,4 +21,12 @@ test('link-only support and blocked native file sharing use the image download f
 
 test('an unready game rejects screenshot capture instead of exporting a blank loading screen',()=>{
  const engine=new ThreeRapierEngine();assert.throws(()=>engine.captureFrame(),/finish loading/);
+});
+
+test('explicit platform links carry the public screenshot card, without pretending to attach a local file',()=>{
+ const card='https://folkplay.org/share/'+'a'.repeat(32)+'/';
+ const facebook=new URL(platformShareUrl('facebook',card)),x=new URL(platformShareUrl('x',card));
+ assert.equal(facebook.hostname,'www.facebook.com');assert.equal(facebook.searchParams.get('u'),card);
+ assert.equal(x.hostname,'x.com');assert.equal(x.searchParams.get('url'),card);assert(x.searchParams.get('text'));
+ for(const value of ['javascript:alert(1)','https://folkplay.org/','https://folkplay.org/share/'+ 'a'.repeat(32)+'/?image=private'])assert.throws(()=>platformShareUrl('x',value));
 });

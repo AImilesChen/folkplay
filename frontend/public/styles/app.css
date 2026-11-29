@@ -663,18 +663,42 @@ html[data-game-layout="mobile-landscape"] .task-dock{top:var(--game-top-gap);rig
 .task-rules-link{display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:10px 14px;color:#e6ca88;font-size:13px;text-decoration:none}.task-rules-link:hover{text-decoration:underline}
 .task-panel .task-round-help{margin:0 12px;padding:2px 0 16px;font-size:10px;color:#c0b398}.task-panel .task-round-help summary{min-height:32px;display:list-item;align-content:center;color:#c0b398}.task-panel .task-round-help p{line-height:1.55}
 .share-image-preview{margin:0 0 14px;border:1px solid #bc9956;border-radius:12px;overflow:hidden;background:#102a22}.share-image-preview img{display:block;width:100%;max-height:320px;object-fit:contain;background:#102a22}.share-image-preview figcaption{padding:7px 10px;font-size:11px;color:#d7c391;text-align:center}.share-image-wait{display:grid;place-items:center;gap:14px;min-height:190px;padding:20px;border:1px dashed #a1844e;border-radius:12px;text-align:center;color:#dbc693}.share-reward-rules{margin-top:12px;color:#bcb79b;font-size:11px;line-height:1.5}.share-reward-rules summary{cursor:pointer;min-height:32px}.share-reward-rules p{font-size:11px}
-.live-dialog[data-modal="share"] .panel.game-panel{width:min(680px,calc(100vw - 32px))}
-html[data-game-layout="mobile-landscape"] .live-dialog[data-modal="share"] .panel.game-panel{width:min(680px,100%)}
-html[data-game-layout="mobile-landscape"] .share-image-preview img{max-height:150px}
-html[data-game-layout="mobile-landscape"] .live-dialog[data-modal="share"] .panel-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px;align-content:start}
-html[data-game-layout="mobile-landscape"] .share-image-preview,html[data-game-layout="mobile-landscape"] .share-image-wait{grid-column:1;grid-row:1/6;align-self:start;margin:0}
-html[data-game-layout="mobile-landscape"] .share-image-preview figcaption{font-size:9px;padding:5px}
-html[data-game-layout="mobile-landscape"] .live-dialog[data-modal="share"] .panel-body>p,html[data-game-layout="mobile-landscape"] .share-options,html[data-game-layout="mobile-landscape"] .share-post-check,html[data-game-layout="mobile-landscape"] .share-reward-rules{grid-column:2;margin:0}
-html[data-game-layout="mobile-landscape"] .share-options{display:grid;grid-template-columns:1fr 1fr;gap:5px}
-html[data-game-layout="mobile-landscape"] .share-options .button{font-size:10px;min-height:40px;padding:5px}
-html[data-game-layout="mobile-landscape"] .share-options [data-action="share-copy"]{grid-column:1/-1;min-height:32px}
-html[data-game-layout="mobile-landscape"] .live-dialog[data-modal="share"] .safe-note,html[data-game-layout="mobile-landscape"] .share-post-check{font-size:10px;line-height:1.35}
-html[data-game-layout="mobile-landscape"] .share-reward-rules summary{min-height:26px}
+/* Sharing has one visual focus: the game card, followed by explicit platform destinations. */
+.live-dialog[data-modal="share"] .panel.game-panel{width:min(580px,calc(100vw - 24px));max-width:min(580px,calc(100vw - 24px));padding:0;border:2px solid #d1a957;border-radius:20px;background:#fff0cf;color:#412b19;box-shadow:0 12px 60px #0008,inset 0 0 0 4px #f8db9b}
+.live-dialog[data-modal="share"] .panel-head{padding:18px 22px;background:linear-gradient(110deg,#9e2618,#6d170f);border-bottom:2px solid #d1a957}
+.live-dialog[data-modal="share"] .panel-head h2{color:#ffe4a1;font-size:28px}
+.live-dialog[data-modal="share"] .panel-head .close{color:#ffe4a1;background:#381c1470;border-color:#d1a957}
+.live-dialog[data-modal="share"] .panel-body{padding:18px 22px 4px}
+.live-dialog[data-modal="share"] .panel-actions{padding:12px 22px 20px;border:0;margin:0}
+.live-dialog[data-modal="share"] .panel-actions>.button{width:100%;min-height:48px;background:linear-gradient(#f6d78c,#e0b15a);border-color:#af7732;color:#392511;font-size:16px}
+.live-dialog[data-modal="share"] .panel-actions>.button:disabled{opacity:.55}
+.live-dialog[data-modal="share"] .share-image-preview{background:#251b12;border-color:#b78b42;margin:0 0 16px}
+.live-dialog[data-modal="share"] .share-image-preview img{max-height:210px;background:#251b12}
+.live-dialog[data-modal="share"] .share-image-preview figcaption{font-size:14px;padding:9px;color:#ffe4ac}
+.share-image-preview figcaption span{padding:0 6px}
+.share-platforms{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.share-platform{display:flex;align-items:center;justify-content:center;gap:10px;min-height:50px;border:1px solid transparent;border-radius:10px;padding:10px 14px;font:700 16px var(--font-ui);color:white;cursor:pointer}
+.share-platform svg{width:23px;height:23px;flex:none}.share-platform>span:last-child{margin-left:auto;font-size:20px}.share-platform--facebook{background:#1463c6}.share-platform--x{background:#231f1b}.share-platform:disabled{opacity:.5;cursor:default}.share-platform:focus-visible{outline:3px solid #97621c;outline-offset:3px}
+.share-caption{font-size:14px!important;line-height:1.5!important;text-align:center;color:#684c30!important;margin:12px 0!important}
+.share-secondary{display:flex;justify-content:center;gap:18px;margin:0 0 12px}.share-secondary .button{font-size:14px;color:#684322;background:none;border:0;min-height:40px;padding:5px 2px;text-decoration:underline;text-underline-offset:4px;box-shadow:none}
+.share-disclosure{font-size:13px!important;line-height:1.5!important;color:#745b3d!important;margin:8px 0!important;text-align:center}.share-disclosure a{color:#8b3020;white-space:nowrap}
+.share-status{font-size:14px!important;line-height:1.4!important;padding:10px 12px;margin:8px 0!important;background:#f4dba6;color:#51391d!important;border-radius:8px}
+.share-claimed{margin:0;width:100%;text-align:center;font-weight:700;color:#266446}
+html[data-game-layout="mobile-landscape"] .live-dialog[data-modal="share"] .panel.game-panel{width:min(720px,100%)}
+html[data-game-layout="mobile-landscape"] .live-dialog[data-modal="share"] .panel-head{padding:10px 16px}
+html[data-game-layout="mobile-landscape"] .live-dialog[data-modal="share"] .panel-head h2{font-size:23px}
+html[data-game-layout="mobile-landscape"] .live-dialog[data-modal="share"] .panel-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;padding:12px 16px 0}
+html[data-game-layout="mobile-landscape"] .live-dialog[data-modal="share"] .share-image-preview,html[data-game-layout="mobile-landscape"] .live-dialog[data-modal="share"] .share-image-wait{margin:0;align-self:start;grid-column:1;grid-row:1}
+html[data-game-layout="mobile-landscape"] .live-dialog[data-modal="share"] .share-image-preview img{max-height:170px}
+html[data-game-layout="mobile-landscape"] .share-destination{grid-column:2}.share-destination{min-width:0}
+html[data-game-layout="mobile-landscape"] .share-platforms{gap:8px}
+html[data-game-layout="mobile-landscape"] .share-platform{font-size:14px;min-height:44px;padding:8px;gap:7px}
+html[data-game-layout="mobile-landscape"] .share-platform svg{width:20px;height:20px}
+html[data-game-layout="mobile-landscape"] .share-platform>span:last-child{display:none}
+html[data-game-layout="mobile-landscape"] .share-caption{margin:8px 0!important}
+html[data-game-layout="mobile-landscape"] .share-secondary{gap:12px;margin-bottom:4px}
+html[data-game-layout="mobile-landscape"] .live-dialog[data-modal="share"] .panel-actions{padding:10px 16px 12px}
+html[data-game-layout="mobile-landscape"] .live-dialog[data-modal="share"] .panel-actions>.button{min-height:44px;font-size:14px}
 .tasks-all-done{margin:16px 0;padding:10px;text-align:center;color:#dfd6b8;font-size:13px}
 .tasks-overlay .task-panel{flex:0 1 auto;max-height:100%}
 @media(max-width:900px),(max-height:650px){.task-panel .task-claim.button{min-height:44px}.task-panel-close{width:44px;height:44px}.task-completed summary,.task-panel .task-round-help summary{min-height:44px}}
