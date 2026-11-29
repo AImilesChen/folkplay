@@ -4,7 +4,7 @@ import {sessionUser} from './auth.js';
 import type {AuthEnv,Statement} from './auth.js';
 import {membership} from './membership.js';
 
-export interface BillingEnv extends AuthEnv {STRIPE_MODE?:string;STRIPE_SECRET_KEY?:string;STRIPE_WEBHOOK_SECRET?:string;STRIPE_PRICE_VIP_MONTHLY?:string;STRIPE_PRICE_COINS_300?:string;STRIPE_PRICE_COINS_900?:string;STRIPE_PRICE_COINS_2000?:string;STRIPE_PORTAL_CONFIG?:string}
+export interface BillingEnv extends AuthEnv {STRIPE_MODE?:string;STRIPE_SECRET_KEY?:string;STRIPE_WEBHOOK_SECRET?:string;STRIPE_PRICE_VIP_MONTHLY?:string;STRIPE_PRICE_COINS_300?:string;STRIPE_PRICE_COINS_900?:string;STRIPE_PRICE_COINS_2000?:string;STRIPE_PORTAL_CONFIG?:string;BILLING_TEST_CHECKOUT_URL?:string}
 // Stripe objects are verified at their use sites; arbitrary provider fields never enter saved progress.
 type StripeObject=Record<string,any>;
 type Order={id:string;user_id:string;product:string;cents:number;coins:number;currency:string;status:string;stripe_session:string|null;stripe_payment:string|null;created:number};
@@ -129,7 +129,9 @@ export async function handleBilling(req:Request,env:BillingEnv,deps:{fetch?:type
  const user=await sessionUser(req,env);
  if(path==='/api/billing/status'&&req.method==='GET'){
   const rows=user&&env.BILLING_READY==='1'?await db!.prepare('SELECT id,product,status,created,cents,currency FROM billing_orders WHERE user_id=? ORDER BY created DESC LIMIT 12').bind(user.id).all!():{results:[]};
-  return response({mode,enabled:mode!=='disabled',user:!!user,coins:user?.progress?JSON.parse(user.progress).coins:null,membership:user?await membership(env,user.id):{active:false,until:0,cancelAtPeriodEnd:false},orders:rows.results});
+  const testUrl=env.BILLING_TEST_CHECKOUT_URL;let testCheckoutUrl:string|undefined;
+  if(mode==='disabled'&&testUrl){try{const target=new URL(testUrl);if(target.protocol==='https:'&&target.hostname.endsWith('.workers.dev')&&target.pathname==='/pricing/')testCheckoutUrl=target.href;}catch{/* Invalid configuration stays closed. */}}
+  return response({mode,enabled:mode!=='disabled',user:!!user,coins:user?.progress?JSON.parse(user.progress).coins:null,membership:user?await membership(env,user.id):{active:false,until:0,cancelAtPeriodEnd:false},orders:rows.results,...(testCheckoutUrl?{testCheckoutUrl}:{})});
  }
  if(!user)return response({code:'auth',error:'Log in to keep purchases with your account.'},401);
  if(req.method!=='POST'||req.headers.get('Origin')!==url.origin||req.headers.get('X-FolkPlay-Request')!=='1'||req.headers.get('Sec-Fetch-Site')==='cross-site')return response({error:'Open this action from FolkPlay.'},403);

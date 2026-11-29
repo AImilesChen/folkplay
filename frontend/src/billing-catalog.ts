@@ -8,4 +8,4 @@ export type BillingProduct=typeof BILLING_CATALOG[number];
 export const billingProduct=(id:unknown)=>BILLING_CATALOG.find(p=>p.id===id);
 export const money=(cents:number)=>'$'+(cents/100).toFixed(2);
 export interface Membership {active:boolean;until:number;cancelAtPeriodEnd:boolean}
-export interface BillingStatus {mode:'disabled'|'test'|'live';enabled:boolean;user:boolean;coins:number|null;membership:Membership;orders:{id:string;product:string;status:string;created:number;cents:number;currency:string}[]}
+export interface BillingStatus {mode:'disabled'|'test'|'live';enabled:boolean;user:boolean;coins:number|null;membership:Membership;testCheckoutUrl?:string;orders:{id:string;product:string;status:string;created:number;cents:number;currency:string}[]}

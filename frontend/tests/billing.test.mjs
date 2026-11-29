@@ -25,6 +25,16 @@ test('pricing lists implemented member benefits and excludes removed skin and ad
  assert(!html.includes('Planned'));assert(!html.includes('Skins, avatar'));assert(!html.includes('Ad removal when'));
 
 });
+test('closed production sales expose working isolated sandbox links only when configured',()=>{
+ const p=newProgress(),base={mode:'disabled',enabled:false,user:false,membership:{active:false,until:0,cancelAtPeriodEnd:false},orders:[]};
+ const ready=PricingContent(p,{...base,testCheckoutUrl:'https://folkplay-payment-sandbox.example.workers.dev/pricing/'},'',false,false);
+ assert.match(ready,/href="https:\/\/folkplay-payment-sandbox\.example\.workers\.dev\/pricing\/\?product=vip-monthly">Test Plus checkout/);
+ assert.match(ready,/Test 300 coins/);assert.doesNotMatch(ready,/Purchases opening soon/);
+ assert.match(ready,/test coins and membership do not change your game account/);
+ for(const url of ['javascript:alert(1)','https://other.example/pricing/','http://example.workers.dev/pricing/']){
+  const invalid=PricingContent(p,{...base,testCheckoutUrl:url},'',false,false);assert.match(invalid,/Purchases opening soon/);assert.doesNotMatch(invalid,/Test Plus checkout/);
+ }
+});
 const request=(path,data,auth=true,headers={})=>new Request(origin+'/api/billing/'+path,{method:data===undefined?'GET':'POST',headers:{...(auth?{Cookie:'__Host-folkplay_session='+token}:{}),...(data===undefined?{}:{Origin:origin,'Content-Type':'application/json','X-FolkPlay-Request':'1'}),...headers},...(data===undefined?{}:{body:JSON.stringify(data)})});
 async function fixture(){
  const sql=new DatabaseSync(':memory:');for(const file of ['auth-schema.sql','billing-schema.sql'])sql.exec(readFileSync(new URL('../worker/'+file,import.meta.url),'utf8'));
