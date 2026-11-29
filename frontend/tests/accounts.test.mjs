@@ -104,3 +104,41 @@ test('a cloud conflict loads the latest record; local mirror failure cannot undo
  store.attachRemote({read:async()=>cloud,commit:async(cmd,id)=>{cloud=applyCommand(cloud,cmd,id,Date.now());return cloud;}},cloud);
  await store.commit({type:'exchange',pack:'rings-20'},'exchange');assert.equal(store.state.coins,130);assert.equal(store.state.inventory,20);assert.equal(store.pending,null);
 });
+
+const loginDeps={fetch:async()=>Response.json({id_token:'private-test-token'}),verify:async()=>({sub:'google-flow-test',email:'private@example.test',name:'Test'})};
+const browserCookies=response=>response.headers.getSetCookie().map(v=>v.split(';')[0]).join('; ');
+test('redirect fallback returns to every originating public page and section on success or cancellation',async()=>{
+ for(const returnTo of ['/how-to-play/#scoring','/pricing/?order=buy-example#coin-packs','/collection/','/terms'])for(const status of ['signed-in','cancelled']){
+  const e=env(),start=await handleAuth(req('/api/auth/google/start?'+new URLSearchParams({returnTo})),e),state=new URL(start.headers.get('Location')).searchParams.get('state');
+  const result=await handleAuth(req('/api/auth/google/callback?'+new URLSearchParams({state,...(status==='signed-in'?{code:'test-code'}:{error:'access_denied'})}),{headers:{Cookie:browserCookies(start)}}),e,loginDeps);
+  const target=new URL(returnTo,origin);target.searchParams.set('auth',status);assert.equal(result.status,302);assert.equal(result.headers.get('Location'),target.href);assert(result.headers.getSetCookie().some(c=>c.startsWith('__Host-folkplay_oauth_context=')&&c.includes('Max-Age=0')));e.sql.close();
+ }
+});
+test('popup callback sets a private session and returns a minimal receipt, never the homepage or identity tokens',async()=>{
+ const e=env(),flow='00000000-0000-4000-8000-000000000001',start=await handleAuth(req('/api/auth/google/start?'+new URLSearchParams({returnTo:'/how-to-play/#scoring',popup:'1',flow})),e),state=new URL(start.headers.get('Location')).searchParams.get('state');
+ const result=await handleAuth(req('/api/auth/google/callback?'+new URLSearchParams({state,code:'private-code'}),{headers:{Cookie:browserCookies(start)}}),e,loginDeps);
+ assert.equal(result.status,200);assert.equal(result.headers.has('Location'),false);assert.equal(result.headers.get('Cache-Control'),'private, no-store');assert.match(result.headers.get('Content-Security-Policy'),/script-src 'nonce-/);
+ const html=await result.text();assert.match(html,/BroadcastChannel/);assert.match(html,/signed-in/);assert.match(html,/how-to-play/);assert(!html.includes('private-code'));assert(!html.includes('private-test-token'));assert(!html.includes('private@example.test'));assert(!html.includes('app.js'));
+ const session=result.headers.getSetCookie().find(c=>c.startsWith('__Host-folkplay_session='));assert(session.includes('HttpOnly'));assert(!html.includes(session.split(';')[0].split('=')[1]));e.sql.close();
+});
+test('OAuth return context rejects external destinations and context from a different state',async()=>{
+ for(const returnTo of ['https://evil.test','//evil.test','/api/account/import']){
+  const e=env(),start=await handleAuth(req('/api/auth/google/start?'+new URLSearchParams({returnTo})),e),state=new URL(start.headers.get('Location')).searchParams.get('state');
+  const result=await handleAuth(req('/api/auth/google/callback?'+new URLSearchParams({state,error:'access_denied'}),{headers:{Cookie:browserCookies(start)}}),e);assert.equal(result.headers.get('Location'),origin+'/?auth=cancelled');e.sql.close();
+ }
+ const e=env(),first=await handleAuth(req('/api/auth/google/start?returnTo=/pricing/'),e),second=await handleAuth(req('/api/auth/google/start?returnTo=/collection/'),e),state=new URL(second.headers.get('Location')).searchParams.get('state');
+ const cookies=browserCookies(first).replace(/__Host-folkplay_oauth=[^;]+/,'__Host-folkplay_oauth='+state);
+ const result=await handleAuth(req('/api/auth/google/callback?'+new URLSearchParams({state,error:'access_denied'}),{headers:{Cookie:cookies}}),e);assert.equal(result.headers.get('Location'),origin+'/?auth=cancelled');e.sql.close();
+});
+test('cancelled popup returns only its flow result without creating a session',async()=>{
+ const e=env(),flow='00000000-0000-4000-8000-000000000001',start=await handleAuth(req('/api/auth/google/start?'+new URLSearchParams({returnTo:'/pricing/',popup:'1',flow})),e),state=new URL(start.headers.get('Location')).searchParams.get('state');
+ const result=await handleAuth(req('/api/auth/google/callback?'+new URLSearchParams({state,error:'access_denied'}),{headers:{Cookie:browserCookies(start)}}),e);assert.equal(result.status,200);assert.match(await result.text(),/cancelled/);assert(!result.headers.getSetCookie().some(c=>c.startsWith('__Host-folkplay_session=')));e.sql.close();
+});
+
+test('a late callback from an older popup cannot erase the current login attempt cookies',async()=>{
+ const e=env(),old=await handleAuth(req('/api/auth/google/start'),e),current=await handleAuth(req('/api/auth/google/start?returnTo=/pricing/'),e);
+ const oldState=new URL(old.headers.get('Location')).searchParams.get('state'),state=new URL(current.headers.get('Location')).searchParams.get('state');
+ const cookies=browserCookies(current),late=await handleAuth(req('/api/auth/google/callback?state='+oldState+'&code=old',{headers:{Cookie:cookies}}),e,loginDeps);
+ assert.equal(late.headers.getSetCookie().length,0);
+ const done=await handleAuth(req('/api/auth/google/callback?state='+state+'&code=current',{headers:{Cookie:cookies}}),e,loginDeps);assert.equal(done.headers.get('Location'),origin+'/pricing/?auth=signed-in');e.sql.close();
+});

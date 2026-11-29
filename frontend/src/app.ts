@@ -1,3 +1,4 @@
+import {GoogleLoginFlow,rememberLoginPosition,takeLoginPosition} from './auth-navigation.js';
 import {PricingContent} from './pricing-page.js';
 import {loadBilling,billingRequest,BillingError} from './billing-client.js';
 import type {BillingStatus} from './billing-catalog.js';
@@ -32,6 +33,24 @@ const progressKey=inLab?'folkplay.frontend-preview.v1':physicsLab?(currentLab?'f
 let activeProgressKey=progressKey;
 let billingStatus:BillingStatus|null=null,billingMessage='',billingBusy=false,billingChecking=true;
 let accountUser:AccountUser|null=null,accountChecking=CONFIG.stage==='production',accountUnavailable=false,accountMessage='';
+const loginFlow=new GoogleLoginFlow({
+ open:(url,name,features)=>window.open(url,name,features),
+ channel:name=>new BroadcastChannel(name),
+ checkSession:async()=>!!(await accountSession()).user,
+ complete:status=>{void finishGoogleLogin(status);},
+ navigate:url=>location.assign(url),
+ listen:check=>{window.addEventListener('focus',check);window.addEventListener('pageshow',check);const visible=()=>{if(!document.hidden)check();};document.addEventListener('visibilitychange',visible);return ()=>{window.removeEventListener('focus',check);window.removeEventListener('pageshow',check);document.removeEventListener('visibilitychange',visible);};},
+ timer:expire=>{const id=window.setTimeout(expire,660000);return ()=>clearTimeout(id);},
+ id:()=>crypto.randomUUID()
+});
+async function finishGoogleLogin(status:string):Promise<void>{
+ if(status==='signed-in'){
+  const x=scrollX,y=scrollY;await loadAccount();
+  if(accountUser&&!accountMessage&&!accountUnavailable){if(modal==='account')closeModal();toast('Logged in. You’re right where you left off.');requestAnimationFrame(()=>window.scrollTo(x,y));try{takeLoginPosition(sessionStorage,location.pathname+location.search+location.hash);}catch{}return;}
+ }
+ accountMessage=status==='cancelled'?'Google login was cancelled. You can try again here.':status==='expired'?'The login window timed out. Please try again.':'Google login could not finish. Please retry.';
+ if(modal==='account')renderModal();else openModal('account');
+}
 const site=document.getElementById('site')!;
 const dialog=document.getElementById('app-dialog') as HTMLDialogElement;
 const announcer=document.getElementById('announcer')!;
@@ -200,6 +219,7 @@ function repaint():void {
 function closeModal(fromHistory=false):void {
  if(busy)return;
  if(modal==='age-required')ageChoice=null;
+ if(modal==='account')loginFlow.cancel();
  modal='';dialog.close();syncGamePause();
  if(!fromHistory&&history.state?.folkplayModal){returningFromModal=true;dialog.dataset.navigation='returning';history.back();}
  else dialog.dataset.navigation='closed';
@@ -264,7 +284,7 @@ function renderModal():void {
  const disabled=busy;const s=state();
  if(modal==='account'){
   const blocked=busy||accountChecking||!!state().round?.pendingShot;
-  panel(accountUser?'Your account':'Save your game',accountUser?`<p class="account-identity">${escapeHTML(accountUser.name)}</p><p>${escapeHTML(accountUser.email)}</p><p class="game-caption">${accountUnavailable?'Cloud save is unavailable. Reconnect before playing.':'Your progress is saved to your account.'}</p><p class="safe-note">Logging out returns to this browser’s separate guest record.</p>`:`<p class="game-caption">Keep your rings, scores and collection across devices.</p><p>First login saves this browser’s progress if your account has no cloud save. An existing cloud save is loaded without adding balances together. Your guest record stays on this device.</p>${accountMessage?`<p role="status">${escapeHTML(accountMessage)}</p>`:''}`,accountUnavailable?button('Reconnect','account-retry','primary',busy):accountUser?button('Log out','account-logout','',blocked):button(accountChecking?'Checking account…':'Continue with Google','google-login','primary google-login',blocked));return;
+  panel(accountUser?'Your account':'Save your game',accountUser?`<p class="account-identity">${escapeHTML(accountUser.name)}</p><p>${escapeHTML(accountUser.email)}</p><p class="game-caption">${accountUnavailable?'Cloud save is unavailable. Reconnect before playing.':'Your progress is saved to your account.'}</p><p class="safe-note">Logging out returns to this browser’s separate guest record.</p>`:`<p class="game-caption">Keep your rings, scores and collection across devices.</p><p>First login saves this browser’s progress if your account has no cloud save. An existing cloud save is loaded without adding balances together. Your guest record stays on this device.</p>${loginFlow.pending?'<p role="status">Finish signing in in the Google window. This page stays open.</p>':accountMessage?`<p role="status">${escapeHTML(accountMessage)}</p>`:''}`,accountUnavailable?button('Reconnect','account-retry','primary',busy):accountUser?button('Log out','account-logout','',blocked):loginFlow.pending?button('Continue in Google window','google-login-focus','primary google-login')+button('Try again','google-login','',blocked):button(accountChecking?'Checking account…':'Continue with Google','google-login','primary google-login',blocked));return;
  }
  if(modal==='upcoming-pricing'){
   panel('Pricing · Coming soon','<div class="eyebrow">Coming soon</div><p>Membership plans and real-money purchases are not available yet. Current coin exchanges use virtual game coins only.</p><p class="safe-note">No subscription or checkout is active. Plan details will be published when memberships are ready.</p>',button('Got it','close','primary'));return;
@@ -380,7 +400,8 @@ async function dispatch(action:string):Promise<void> {
   }
   if(action==='upcoming-login'||action==='account'){openModal('account',action);return;}
  if(action.startsWith('buy:')||action.startsWith('check-order:')||action==='billing-portal'){await dispatchBilling(action);return;}
- if(action==='google-login'){if(busy||state().round?.pendingShot){toast('Wait for the current throw to settle before logging in.');return;}if(route==='/pricing/')try{sessionStorage.setItem('folkplay.login-return','/pricing/');}catch{}location.assign('/api/auth/google/start');return;}
+ if(action==='google-login'){if(busy||state().round?.pendingShot){toast('Wait for the current throw to settle before logging in.');return;}const path=location.pathname+location.search+location.hash;try{rememberLoginPosition(sessionStorage,path,scrollX,scrollY);}catch{}accountMessage='';loginFlow.start(path);if(modal==='account')renderModal();return;}
+ if(action==='google-login-focus'){loginFlow.focus();return;}
  if(action==='account-retry'){await loadAccount();return;}
  if(action==='account-logout'){if(busy||state().round?.pendingShot){toast('Wait for the current throw to settle before logging out.');return;}try{await logoutAccount();localStorage.removeItem('folkplay.account-id');location.assign('/');}catch{toast('Logout could not be confirmed. Please retry.');}return;}
  if(action==='upcoming-pricing'){
@@ -658,14 +679,14 @@ async function loadAccount():Promise<void>{
   }
   accountMessage='';
  }catch{
-  const hadAccount=!!localStorage.getItem('folkplay.account-id')||new URL(location.href).searchParams.get('auth')==='signed-in';
+  const hadAccount=!!accountUser||!!localStorage.getItem('folkplay.account-id')||new URL(location.href).searchParams.get('auth')==='signed-in';
   accountUnavailable=hadAccount;accountMessage='Account service is unavailable. Please retry.';
  }finally{
   accountChecking=false;repaint();if(modal==='account')renderModal();syncGamePause();if(route==='/pricing/')void refreshBilling();
  }
  const status=new URL(location.href).searchParams.get('auth');
  if(status){const clean=new URL(location.href);clean.searchParams.delete('auth');history.replaceState(history.state,'',clean.pathname+clean.search+clean.hash);if(status!=='signed-in'){accountMessage=status==='cancelled'?'Google login was cancelled. Your guest progress is unchanged.':'Google login could not finish. Please retry.';openModal('account');}else if(accountUser)toast('Logged in. Your account progress is ready.');}
- if(status==='signed-in'&&accountUser){try{if(sessionStorage.getItem('folkplay.login-return')==='/pricing/'){sessionStorage.removeItem('folkplay.login-return');location.assign('/pricing/');return;}}catch{}}
+ if(status){const position=takeLoginPosition(sessionStorage,location.pathname+location.search+location.hash);if(position)requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo(position.x,position.y)));}
  if(accountUser&&isGame()&&state().round?.status==='active'&&!modal){if(isExpired(state().round,Date.now()))openModal('expired');else if(state().round?.pendingShot)openModal('resume');}
 }
 void loadAccount();

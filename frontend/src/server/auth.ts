@@ -4,6 +4,9 @@ import {applyCommand,DomainError,newProgress,validProgress} from '../model.js';
 import type {Command,Progress} from '../model.js';
 import {membership} from './membership.js';
 import {RULES} from '../rules.js';
+import {loginReturnPath,validLoginFlow} from '../auth-navigation.js';
+import type {AuthResult} from '../auth-navigation.js';
+import {authPopup} from './auth-popup.js';
 
 export interface Statement {bind(...values:unknown[]):Statement;first<T=Record<string,unknown>>():Promise<T|null>;all?<T=Record<string,unknown>>():Promise<{results:T[]}>;run():Promise<{meta:{changes:number}}>}
 export interface AuthEnv {AUTH_DB?:{prepare(sql:string):Statement;batch?(statements:Statement[]):Promise<unknown[]>};GOOGLE_CLIENT_ID?:string;GOOGLE_CLIENT_SECRET?:string;BILLING_READY?:string}
@@ -50,13 +53,28 @@ export async function handleAuth(req:Request,env:AuthEnv,deps:{fetch?:typeof fet
   if(!inserted.meta.changes)return reply({error:'Too many login attempts. Please try again later.'},429);
   const challenge=btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
   const target=new URL('https://accounts.google.com/o/oauth2/v2/auth');for(const [k,v] of Object.entries({client_id:clientId,redirect_uri:url.origin+'/api/auth/google/callback',response_type:'code',scope:'openid email profile',state,nonce,code_challenge:challenge,code_challenge_method:'S256',prompt:'select_account'}))target.searchParams.set(k,v);
-  return new Response(null,{status:302,headers:{...privateHeaders,Location:target.href,'Set-Cookie':setCookie(url,'oauth',state,600)}});
+  const returnTo=loginReturnPath(url.searchParams.get('returnTo')),flow=url.searchParams.get('popup')==='1'&&validLoginFlow(url.searchParams.get('flow'))?url.searchParams.get('flow')!:'';
+  let context=encodeURIComponent(JSON.stringify({state,returnTo,flow}));
+  if(context.length>3500)context=encodeURIComponent(JSON.stringify({state,returnTo:new URL(returnTo,url.origin).pathname,flow}));
+  const headers=new Headers({...privateHeaders,Location:target.href});headers.append('Set-Cookie',setCookie(url,'oauth',state,600));headers.append('Set-Cookie',setCookie(url,'oauth_context',context,600));
+  return new Response(null,{status:302,headers});
  }
  if(path==='/api/auth/google/callback'&&req.method==='GET'){
   // Diagnostics contain only fixed stage/error codes, never provider tokens or user data.
   let stage='configuration';
   const failed=(reason='unexpected')=>{console.warn(JSON.stringify({event:'oauth_callback_failed',stage,reason}));return finish('failed');};
-  const finish=(status:string,session?:string)=>{const h=new Headers({...privateHeaders,Location:url.origin+'/?auth='+status});h.append('Set-Cookie',setCookie(url,'oauth','',0));if(session)h.append('Set-Cookie',setCookie(url,'session',session,30*86400));return new Response(null,{status:302,headers:h});};
+  let returnTo='/',flow='';
+  try{
+   const context=JSON.parse(decodeURIComponent(cookie(req,cookieName(url,'oauth_context'))));
+   if(/^[a-f0-9]{64}$/.test(context.state)&&context.state===cookie(req,cookieName(url,'oauth'))&&context.state===url.searchParams.get('state')){returnTo=loginReturnPath(context.returnTo);flow=validLoginFlow(context.flow)?context.flow:'';}
+  }catch{/* Older login attempts have no return context. */}
+  const finish=(status:AuthResult,session?:string)=>{
+   const target=new URL(returnTo,url.origin);target.searchParams.set('auth',status);
+   const response=flow?authPopup(status,flow,returnTo,random()):new Response(null,{status:302,headers:{...privateHeaders,Location:target.href}});
+   // A late callback from a replaced popup must not erase the new attempt's cookies.
+   if(!cookie(req,cookieName(url,'oauth'))||url.searchParams.get('state')===cookie(req,cookieName(url,'oauth'))){response.headers.append('Set-Cookie',setCookie(url,'oauth','',0));response.headers.append('Set-Cookie',setCookie(url,'oauth_context','',0));}
+   if(session)response.headers.append('Set-Cookie',setCookie(url,'session',session,30*86400));return response;
+  };
   try{
    if(!clientId||!clientSecret)return failed('missing_credentials');
    stage='state';
