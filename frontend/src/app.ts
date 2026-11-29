@@ -1,3 +1,5 @@
+import {accountSession,importAccount,accountRemote,logoutAccount} from './account.js';
+import type {AccountUser} from './account.js';
 import {availableRings} from './ring-balance.js';
 import {dragAim} from './game/launch.js';
 import {createGameShareImage,imageShareData,canShareImage,publishShareCard,platformShareUrl} from './share-image.js';
@@ -24,6 +26,8 @@ const currentLab=['/__dev/game/v8/','/__dev/game/v9/','/__dev/game/v10/','/__dev
 const physicsLab=(route==='/__dev/game/'||currentLab)&&CONFIG.stage==='frontend-preview';
 const localTestCredits=CONFIG.stage==='frontend-preview'&&['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&(physicsLab||inLab||route==='/'||route==='/games/ring-toss/');
 const progressKey=inLab?'folkplay.frontend-preview.v1':physicsLab?(currentLab?'folkplay.physics-lab.'+route.split('/')[3]:'folkplay.physics-lab.v4'):STORAGE_KEY;
+let activeProgressKey=progressKey;
+let accountUser:AccountUser|null=null,accountChecking=CONFIG.stage==='production',accountUnavailable=false,accountMessage='';
 const site=document.getElementById('site')!;
 const dialog=document.getElementById('app-dialog') as HTMLDialogElement;
 const announcer=document.getElementById('announcer')!;
@@ -31,8 +35,8 @@ const toastEl=document.getElementById('toast')!;
 const initialReduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let fault:'none'|'fail'|'unknown'='none';let unreadable=false;
 const store=new ProgressStore({
- read(){if(inLab&&unreadable)throw new Error('Test read unavailable');return localStorage.getItem(progressKey);},
- write(value){if(inLab&&fault==='fail'){fault='none';throw new Error('Test write failure');}localStorage.setItem(progressKey,value);if(inLab&&fault==='unknown'){fault='none';unreadable=true;throw new Error('Test confirmation unavailable');}}
+ read(){if(inLab&&unreadable)throw new Error('Test read unavailable');return localStorage.getItem(activeProgressKey);},
+ write(value){if(inLab&&fault==='fail'){fault='none';throw new Error('Test write failure');}localStorage.setItem(activeProgressKey,value);if(inLab&&fault==='unknown'){fault='none';unreadable=true;throw new Error('Test confirmation unavailable');}}
 },Date.now(),initialReduce,localTestCredits);
 const engine:GameEngine=inLab?new ManualFixtureEngine():new LiveGameEngine();
 let instantShot='';let celebrationTimer=0;
@@ -86,7 +90,7 @@ orientationDialog.setAttribute('aria-describedby','orientation-description');
 orientationDialog.innerHTML=MobileOrientationPrompt();document.body.append(orientationDialog);
 orientationDialog.addEventListener('cancel',e=>e.preventDefault());
 function tasksOverlay():boolean{return innerWidth<1100||innerHeight<650||deviceLayout.startsWith('mobile-');}
-function inputBlocked():boolean{return isGame()&&!inLab&&(blocksGameInput(deviceLayout,menuCollapsed)||(!tasksCollapsed&&tasksOverlay())||(deviceLayout==='mobile-landscape'&&!!site.querySelector('.platform-nav.nav-open')));}
+function inputBlocked():boolean{return accountChecking||accountUnavailable||isGame()&&!inLab&&(blocksGameInput(deviceLayout,menuCollapsed)||(!tasksCollapsed&&tasksOverlay())||(deviceLayout==='mobile-landscape'&&!!site.querySelector('.platform-nav.nav-open')));}
 function syncGamePause():void{engine.setPaused?.(dialog.open||viewInterrupted||document.hidden||inputBlocked());}
 function syncDeviceLayout():void{
  const previous=deviceLayout;
@@ -170,10 +174,10 @@ function focusAction(action:string):void {if(!action)return;document.querySelect
 function repaint():void {
  engine.configureRound?.(state().round);vendorFeedback.configure();
  if(state().round?.id!==aimRound){aimRound=state().round?.id??'';aim=state().round?.physicsVersion&&state().round?.physicsVersion!=='rapier-0.21-v1'?{x:-.10762254901960785,power:0}:{x:-.225,power:.16};}
- if(route==='/collection/'){repaintCollection();engine.configure(state().settings);document.documentElement.dataset.reduceMotion=String(state().settings.reduceMotion);return;}
+ if(route==='/collection/'){repaintCollection();updateAccountUi();engine.configure(state().settings);document.documentElement.dataset.reduceMotion=String(state().settings.reduceMotion);return;}
  const focus=(document.activeElement as HTMLElement|null)?.dataset.action;
  const retained=!inLab?site.querySelector('#game-viewport'):null;
- site.innerHTML=renderPage(route,state(),localTestCredits);
+ site.innerHTML=renderPage(route,state(),localTestCredits);updateAccountUi();
  syncMenu();
  const powerPercent=state().round?.status==='active'?Math.round(aim.power*100):0;
  const power=site.querySelector<HTMLInputElement>('#throw-power');if(power)power.value=String(powerPercent);const powerLabel=site.querySelector('#throw-power-value');if(powerLabel)powerLabel.textContent=powerPercent+'%';
@@ -225,13 +229,14 @@ function requireAge(choice:typeof ageChoice=null):boolean {
 }
 async function transact(cmd:Command,onSuccess?:()=>void):Promise<boolean> {
  if(busy)return false;
+ if(accountChecking||accountUnavailable){toast(accountChecking?'Checking your account…':'Reconnect your account before changing saved progress.');if(accountUnavailable)openModal('account');return false;}
  if(store.pending){openModal('unknown');return false;}
  busy=true;lastOperation=cmd;if(modal)renderModal();
  try{await store.commit(cmd,id());busy=false;repaint();onSuccess?.();return true;}
  catch(error){
   const e=error instanceof DomainError?error:new DomainError('unexpected','The action could not be completed. Your last confirmed record is unchanged.');
   busy=false;success=e.message;
-  if(e.code==='coins-low')openModal('coins-low');else if(e.code==='rings-low')openModal('rings-low');else if(e.code==='expired')openModal('expired');else if(e.code==='unknown')openModal('unknown');else if(e.code==='save'||e.code==='corrupt')openModal('save-error');else toast(e.message);
+  if(e.code==='auth'){accountUnavailable=true;openModal('account');}else if(e.code==='coins-low')openModal('coins-low');else if(e.code==='rings-low')openModal('rings-low');else if(e.code==='expired')openModal('expired');else if(e.code==='unknown')openModal('unknown');else if(e.code==='save'||e.code==='corrupt')openModal('save-error');else toast(e.message);
   repaint();return false;
  }finally{busy=false;if(modal)renderModal();}
 }
@@ -253,10 +258,13 @@ function switchWarning(mode:Mode):string {
 }
 function renderModal():void {
  const disabled=busy;const s=state();
- if(modal==='upcoming-pricing'||modal==='upcoming-login'){
-   const login=modal==='upcoming-login';
-   panel(login?'Log in · Coming soon':'Pricing · Coming soon',`<div class="eyebrow">Coming soon</div><p>${login?'Accounts and cross-device saves are not available yet. You can play now, and your scores and collection are saved in this browser.':'Membership plans and real-money purchases are not available yet. Current coin exchanges use virtual game coins only.'}</p><p class="safe-note">${login?'Use the same browser to keep your progress. Clearing site data removes local saves.':'No subscription or checkout is active. Plan details will be published when memberships are ready.'}</p>`,button('Got it','close','primary'));return;
-  }
+ if(modal==='account'){
+  const blocked=busy||accountChecking||!!state().round?.pendingShot;
+  panel(accountUser?'Your account':'Save your game',accountUser?`<p class="account-identity">${escapeHTML(accountUser.name)}</p><p>${escapeHTML(accountUser.email)}</p><p class="game-caption">${accountUnavailable?'Cloud save is unavailable. Reconnect before playing.':'Your progress is saved to your account.'}</p><p class="safe-note">Logging out returns to this browser’s separate guest record.</p>`:`<p class="game-caption">Keep your rings, scores and collection across devices.</p><p>First login saves this browser’s progress if your account has no cloud save. An existing cloud save is loaded without adding balances together. Your guest record stays on this device.</p>${accountMessage?`<p role="status">${escapeHTML(accountMessage)}</p>`:''}`,accountUnavailable?button('Reconnect','account-retry','primary',busy):accountUser?button('Log out','account-logout','',blocked):button(accountChecking?'Checking account…':'Continue with Google','google-login','primary google-login',blocked));return;
+ }
+ if(modal==='upcoming-pricing'){
+  panel('Pricing · Coming soon','<div class="eyebrow">Coming soon</div><p>Membership plans and real-money purchases are not available yet. Current coin exchanges use virtual game coins only.</p><p class="safe-note">No subscription or checkout is active. Plan details will be published when memberships are ready.</p>',button('Got it','close','primary'));return;
+ }
   if(modal.startsWith('special:')){
   const mode=SPECIAL_MODES.find(m=>m.id===modal.slice(8));if(!mode)return;
   const same=s.round?.status==='active'&&s.round.mode===mode.id;
@@ -298,7 +306,7 @@ function renderModal():void {
  }
  if(modal==='resume'){
   const r=s.round;if(!r){panel('No unfinished round','<p>Your last confirmed record has no active round.</p>',button('Back to the stall','close','primary'));return;}
-  panel('Your round is still here',`<div class="eyebrow">${MODE_LABELS[r.mode]} · This browser</div><div class="result-grid"><div><strong>${isClearing(r.mode)?r.throws:r.ringsLeft}</strong><span>${isClearing(r.mode)?'Rings used':'Rings left'}</span></div><div><strong>${r.score}</strong><span>Points so far</span></div><div><strong>${availableRings(s)}</strong><span>Available rings</span></div></div><p>Resume the same saved round, without assigning more rings or charging coins again.</p>${r.pendingShot?'<div class="notice">A throw is paused. Resume it, or leave this round to discard its unconfirmed result.</div>':''}`,button('Resume round','resume','primary')+button('Leave this round','leave','',disabled));return;
+  panel('Your round is still here',`<div class="eyebrow">${MODE_LABELS[r.mode]} · ${store.cloud?'Your account':'This browser'}</div><div class="result-grid"><div><strong>${isClearing(r.mode)?r.throws:r.ringsLeft}</strong><span>${isClearing(r.mode)?'Rings used':'Rings left'}</span></div><div><strong>${r.score}</strong><span>Points so far</span></div><div><strong>${availableRings(s)}</strong><span>Available rings</span></div></div><p>Resume the same saved round, without assigning more rings or charging coins again.</p>${r.pendingShot?'<div class="notice">A throw is paused. Resume it, or leave this round to discard its unconfirmed result.</div>':''}`,button('Resume round','resume','primary')+button('Leave this round','leave','',disabled));return;
  }
  if(modal==='leave'||modal.startsWith('switch:')){
   const remaining=s.round?.ringsLeft??0;
@@ -357,7 +365,7 @@ function soundCheck(settings=state().settings):void {
 }
 async function querySave():Promise<void> {
  unreadable=false;
- try{store.query();success='The original saved record has been checked.';repaint();closeModal();toast(success);}
+ try{await store.queryRemote();success='The original saved record has been checked.';repaint();closeModal();toast(success);}
  catch(e){success=e instanceof Error?e.message:'The saved record could not be checked.';modal=store.status==='corrupt'?'save-error':store.status==='failed'?'save-error':'unknown';renderModal();}
 }
 async function dispatch(action:string):Promise<void> {
@@ -366,7 +374,11 @@ async function dispatch(action:string):Promise<void> {
    site.querySelectorAll('[data-action="toggle-site-nav"]').forEach(toggle=>toggle.setAttribute('aria-expanded',String(expanded)));header?.classList.toggle('nav-open',expanded);
    if(deviceLayout==='mobile-landscape'){menuCollapsed=true;tasksCollapsed=true;cancelGesture();syncTasks();}return;
   }
-  if(action==='upcoming-pricing'||action==='upcoming-login'){
+  if(action==='upcoming-login'||action==='account'){openModal('account',action);return;}
+ if(action==='google-login'){if(busy||state().round?.pendingShot){toast('Wait for the current throw to settle before logging in.');return;}location.assign('/api/auth/google/start');return;}
+ if(action==='account-retry'){await loadAccount();return;}
+ if(action==='account-logout'){if(busy||state().round?.pendingShot){toast('Wait for the current throw to settle before logging out.');return;}try{await logoutAccount();localStorage.removeItem('folkplay.account-id');location.assign('/');}catch{toast('Logout could not be confirmed. Please retry.');}return;}
+ if(action==='upcoming-pricing'){
    site.querySelector('.platform-nav')?.classList.remove('nav-open');site.querySelectorAll('[data-action="toggle-site-nav"]').forEach(toggle=>toggle.setAttribute('aria-expanded','false'));syncMenu();openModal(action,action);return;
   }
  if(action==='toggle-menu'){
@@ -471,19 +483,19 @@ async function dispatch(action:string):Promise<void> {
   return;
  }
  if(action==='reload-scene'){const art=document.getElementById('stall-art') as HTMLImageElement|null;if(art){document.querySelectorAll<HTMLSourceElement>('.scene source').forEach(s=>{s.srcset=(s.dataset.original||s.srcset).split('?')[0]+'?retry='+Date.now();});art.src=(art.dataset.original||art.src).split('?')[0]+'?retry='+Date.now();}return;}
- if(action==='restore-view'){try{engine.debugContext?.(false);store.query();if(state().round)await engine.prepare(state().round!.mode,state().round!.id);viewInterrupted=false;repaint();closeModal();if(state().round?.pendingThrow)void runOriginalThrow(state().round!.pendingThrow!);else toast('Saved local record checked. No rings were charged again.');}catch{toast('The original saved view could not be restored yet. New throws stay paused.');}return;}
+ if(action==='restore-view'){try{engine.debugContext?.(false);await store.queryRemote();if(state().round)await engine.prepare(state().round!.mode,state().round!.id);viewInterrupted=false;repaint();closeModal();if(state().round?.pendingThrow)void runOriginalThrow(state().round!.pendingThrow!);else toast('Saved local record checked. No rings were charged again.');}catch{toast('The original saved view could not be restored yet. New throws stay paused.');}return;}
  if(action==='ring-smaller'||action==='ring-larger'){resizeMagicRing(ringScale+(action==='ring-smaller'?-.1:.1));return;}
  if(action==='skip-celebration'){engine.dismissFeedback?.();vendorFeedback.dismiss();const el=document.getElementById('catch-feedback');if(el)el.hidden=true;return;}
  if(physicsLab&&action==='debug:loss'){engine.debugContext?.(true);return;}
  if(physicsLab&&action==='debug:restore'){engine.debugContext?.(false);return;}
  if(action==='recover-prompt'){openModal('recovery');return;}
- if(action==='recover'){
-  try{const raw=localStorage.getItem(progressKey);if(raw!==null)localStorage.setItem(BACKUP_KEY,raw);store.replaceFixture(newProgress(Date.now(),initialReduce));closeModal();repaint();toast('A fresh local record is ready. The original record was backed up locally.');}catch{toast('Recovery could not be saved. The existing record was kept.');}return;
+ if(action==='recover'){if(store.cloud){toast('Cloud records cannot be reset here. Contact support for recovery.');return;}
+  try{const raw=localStorage.getItem(activeProgressKey);if(raw!==null)localStorage.setItem(BACKUP_KEY,raw);store.replaceFixture(newProgress(Date.now(),initialReduce));closeModal();repaint();toast('A fresh local record is ready. The original record was backed up locally.');}catch{toast('Recovery could not be saved. The existing record was kept.');}return;
  }
  if(inLab)await labAction(action);
 }
 import {Collection,PreviewNotice} from './components.js';
-function repaintCollection():void {const focus=(document.activeElement as HTMLElement)?.dataset.action;site.innerHTML=PreviewNotice()+Collection(state(),filter);if(focus)focusAction(focus);}
+function repaintCollection():void {const focus=(document.activeElement as HTMLElement)?.dataset.action;site.innerHTML=PreviewNotice()+Collection(state(),filter);updateAccountUi();if(focus)focusAction(focus);}
 async function mountLiveView():Promise<void> {
  const viewport=document.getElementById('game-viewport'),host=document.getElementById('webgl-host');if(!viewport||!host)return;
  const loading=document.getElementById('game-loading')!,error=document.getElementById('game-load-error')!;
@@ -593,7 +605,7 @@ dialog.addEventListener('cancel',e=>{e.preventDefault();closeModal();});
 window.addEventListener('popstate',()=>{if(returningFromModal){returningFromModal=false;dialog.dataset.navigation='closed';if(queuedNavigation){const url=queuedNavigation;queuedNavigation=null;queuedModal=null;location.assign(url);return;}const next=queuedModal;queuedModal=null;if(next)openModal(next.name,next.trigger);return;}if(dialog.open)closeModal(true);});
 window.addEventListener('resize',()=>{const notice=document.querySelector<HTMLElement>('.preview-notice');if(notice)document.documentElement.style.setProperty('--preview-height',notice.offsetHeight+'px');if(dragging){cancelGesture();announce('Throw cancelled because the viewport changed. No ring was used.');}syncDeviceLayout();});
 touchPointer.addEventListener('change',syncDeviceLayout);
-window.addEventListener('storage',e=>{if(e.key===progressKey&&!busy&&!store.pending){try{store.query();repaint();if(modal)renderModal();toast('Progress updated from another tab.');}catch{success='Progress could not be read from another tab.';openModal('save-error');}}});
+window.addEventListener('storage',async e=>{if(e.key==='folkplay.account-id'){location.reload();return;}if(e.key===activeProgressKey&&!busy&&!store.pending){try{await store.queryRemote();repaint();if(modal)renderModal();toast('Progress updated from another tab.');}catch{success='Progress could not be read from another tab.';openModal('save-error');}}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){syncGamePause();cancelGesture();pageWasHidden=true;vendorFeedback.dismiss();void audio?.suspend();}else{syncDeviceLayout();const day=new Date().toISOString().slice(0,10);if(day!==currentDay){currentDay=day;shareCardUrl='';repaint();if(modal==='daily'||modal==='share')renderModal();}if(pageWasHidden&&isGame()&&isExpired(state().round,Date.now()))openModal('expired');pageWasHidden=false;}});
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)document.body.classList.remove('game-expanded');});
 window.addEventListener('pagehide',()=>{if(sharePreview)URL.revokeObjectURL(sharePreview);shareRequest++;dragging=null;vendorFeedback.dispose();unsubscribeEngine();engine.dispose();});
@@ -603,7 +615,7 @@ const hadActive=state().round?.status==='active';
 ringScale=state().round?.pendingThrow?.ringScale??state().round?.ringScale??1;
 repaint();
 if(store.status==='corrupt'){success=store.message;openModal('save-error');dialog.querySelector('.panel-body')?.insertAdjacentHTML('beforeend',button('Choose recovery','recover-prompt'));}
-else if(isGame()&&hadActive){if(isExpired(state().round,Date.now()))openModal('expired');else if(state().round?.pendingShot)openModal('resume');else announce('Your saved round is ready. Continue playing.');}
+else if(isGame()&&hadActive&&!accountChecking){if(isExpired(state().round,Date.now()))openModal('expired');else if(state().round?.pendingShot)openModal('resume');else announce('Your saved round is ready. Continue playing.');}
 function renderPhysicsLab():void{if(document.getElementById('physics-test-lab'))return;const lab=document.createElement('section');lab.id='physics-test-lab';lab.className='test-lab';lab.innerHTML='<h2>Real game diagnostics</h2><p>Isolated local test progress. No manual hit injection. Frame metrics describe this browser only.</p>'+button('Simulate graphics interruption','debug:loss')+button('Restore graphics','debug:restore')+'<pre id="engine-diagnostics">Waiting for actual renderer metrics…</pre>';site.append(lab);}
 if(physicsLab)setInterval(()=>{const el=document.getElementById('engine-diagnostics'),raw=document.getElementById('webgl-host')?.dataset.diagnostics;if(el&&raw)el.textContent=JSON.stringify(JSON.parse(raw),null,2);},1000);
 
@@ -617,3 +629,37 @@ document.addEventListener('keydown',e=>{
  if(!tasksCollapsed){e.preventDefault();e.stopPropagation();setTasksCollapsed(true,true);site.querySelector<HTMLButtonElement>('.task-toggle')?.focus();return;}
  if(deviceLayout==='mobile-landscape'&&!menuCollapsed){e.preventDefault();e.stopPropagation();void dispatch('toggle-menu');site.querySelector<HTMLButtonElement>('.menu-toggle[data-action="toggle-menu"]')?.focus();}
 },true);
+
+function updateAccountUi():void{
+ site.querySelectorAll<HTMLElement>('.nav-account').forEach(el=>{el.textContent=accountChecking?'Checking…':accountUser?'My account':'Log in';el.setAttribute('aria-label',accountUser?'My account, '+accountUser.name:'Log in with Google');});
+ site.querySelectorAll('[data-save-label]').forEach(el=>{el.textContent=accountUser?'Cloud save · '+(accountUnavailable?'Reconnect':'Connected'):'Guest progress · This browser';});
+}
+async function loadAccount():Promise<void>{
+ if(CONFIG.stage!=='production')return;
+ accountChecking=true;accountUnavailable=false;syncGamePause();updateAccountUi();if(modal==='account')renderModal();
+ try{
+  const session=await accountSession();
+  if(session.user){
+   accountUser=session.user;
+   if(!session.progress&&store.status==='corrupt'){accountUnavailable=true;accountMessage='Recover this browser’s unreadable guest save before linking it.';return;}
+   // Snapshot the guest record before selecting an account-scoped local mirror.
+   const cloud=session.progress||await importAccount(state());
+   activeProgressKey=STORAGE_KEY+'.account.'+session.user.id;
+   try{localStorage.setItem('folkplay.account-id',session.user.id);}catch{/* Cloud saving does not require local storage. */}
+   store.attachRemote(accountRemote,cloud);
+  }else{
+   const previous=localStorage.getItem('folkplay.account-id');localStorage.removeItem('folkplay.account-id');
+   if(previous&&store.cloud){location.reload();return;}
+  }
+  accountMessage='';
+ }catch{
+  const hadAccount=!!localStorage.getItem('folkplay.account-id')||new URL(location.href).searchParams.get('auth')==='signed-in';
+  accountUnavailable=hadAccount;accountMessage='Account service is unavailable. Please retry.';
+ }finally{
+  accountChecking=false;repaint();if(modal==='account')renderModal();syncGamePause();
+ }
+ const status=new URL(location.href).searchParams.get('auth');
+ if(status){const clean=new URL(location.href);clean.searchParams.delete('auth');history.replaceState(history.state,'',clean.pathname+clean.search+clean.hash);if(status!=='signed-in'){accountMessage=status==='cancelled'?'Google login was cancelled. Your guest progress is unchanged.':'Google login could not finish. Please retry.';openModal('account');}else if(accountUser)toast('Logged in. Your account progress is ready.');}
+ if(accountUser&&isGame()&&state().round?.status==='active'&&!modal){if(isExpired(state().round,Date.now()))openModal('expired');else if(state().round?.pendingShot)openModal('resume');}
+}
+void loadAccount();

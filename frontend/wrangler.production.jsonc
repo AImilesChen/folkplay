@@ -2,7 +2,7 @@
   "name": "folkplay",
   "account_id": "77bc392d46985cd3425691358f5e8a77",
   "compatibility_date": "2026-11-27",
-  "main": "./worker/share-cards.mjs",
+  "main": "./worker/index.ts",
   "triggers": {
     "crons": [
       "17 * * * *"
@@ -18,7 +18,9 @@
     "binding": "ASSETS",
     "run_worker_first": [
       "/api/share-cards",
-      "/share/*"
+      "/share/*",
+      "/api/auth/*",
+      "/api/account/*"
     ],
     "directory": "./dist-production",
     "not_found_handling": "404-page",
@@ -29,6 +31,11 @@
       "binding": "SHARE_DB",
       "database_name": "folkplay-share-cards",
       "database_id": "082010d1-7ed4-4da8-b750-5e160c0f0aa3"
+    },
+    {
+      "binding": "AUTH_DB",
+      "database_name": "folkplay-accounts",
+      "database_id": "f5b017ad-be25-4cc0-8bbc-2ffdf91ae36b"
     }
   ]
 }

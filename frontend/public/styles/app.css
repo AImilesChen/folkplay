@@ -821,3 +821,7 @@ html[data-game-layout="mobile-landscape"] .game-shell.stall-shell .special-contr
  .game-entry-buttons{gap:10px}
  .live-dialog[data-modal="classic-intro"] .classic-completion-note{grid-column:1/-1}
 }
+
+.account-identity{font-size:22px!important;font-weight:700;color:#ffe0a0;overflow-wrap:anywhere}
+.live-dialog[data-modal="account"] .panel-body>p{overflow-wrap:anywhere}
+.live-dialog[data-modal="account"] .google-login{background:#fff;color:#302a24;border:1px solid #d4d0c8;min-height:48px}

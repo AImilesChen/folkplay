@@ -1,7 +1,29 @@
 {
- "name":"folkplay-share-local",
- "compatibility_date":"2026-11-27",
- "main":"./worker/share-cards.mjs",
- "assets":{"directory":"./dist","binding":"ASSETS","html_handling":"auto-trailing-slash","not_found_handling":"404-page","run_worker_first":["/api/share-cards","/share/*"]},
- "d1_databases":[{"binding":"SHARE_DB","database_name":"folkplay-share-cards","database_id":"local-share-cards"}]
+  "name": "folkplay-share-local",
+  "compatibility_date": "2026-11-27",
+  "main": "./worker/index.ts",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page",
+    "run_worker_first": [
+      "/api/share-cards",
+      "/share/*",
+      "/api/auth/*",
+      "/api/account/*"
+    ]
+  },
+  "d1_databases": [
+    {
+      "binding": "SHARE_DB",
+      "database_name": "folkplay-share-cards",
+      "database_id": "local-share-cards"
+    },
+    {
+      "binding": "AUTH_DB",
+      "database_name": "folkplay-accounts",
+      "database_id": "local-accounts"
+    }
+  ]
 }
