@@ -1,3 +1,4 @@
+import {availableRings} from './ring-balance.js';
 import {dragAim} from './game/launch.js';
 import {createGameShareImage,imageShareData,canShareImage,publishShareCard,platformShareUrl} from './share-image.js';
 import {gameLayout,blocksGameInput,mobileTouchDevice} from './game/device-layout.js';
@@ -215,7 +216,7 @@ function panel(title:string,body:string,actions='',wide=false):void {
  dialog.setAttribute('aria-labelledby','dialog-title');
  if(activeId)dialog.querySelector<HTMLElement>(`#${CSS.escape(activeId)}`)?.focus();
 }
-const balance=()=>`<div class="balance-line"><span>Coins <strong>${state().coins}</strong></span><span>Ring inventory <strong>${state().inventory}</strong></span></div>`;
+const balance=()=>`<div class="balance-line"><span>Coins <strong>${state().coins}</strong></span><span>Available rings <strong>${availableRings(state())}</strong></span></div>`;
 function requireAge(choice:typeof ageChoice=null):boolean {
  if(state().age==='accepted')return true;
  ageChoice=choice;
@@ -247,7 +248,7 @@ function inlineReward():string {
  return `<div class="game-inline-note" role="status"><span>Not enough coins${dailyAt(state(),Date.now()).loginClaimed?'. Daily reward claimed; return next UTC day.':'. Your daily reward is ready.'}</span>${dailyAt(state(),Date.now()).loginClaimed?'':button('Claim 50 coins','inline-login','',busy||gameAgeBlocked())}</div>`;
 }
 function switchWarning(mode:Mode):string {
- const r=state().round;return r?.status==='active'&&r.mode!==mode?`<p class="game-inline-note">Switching ends ${MODE_LABELS[r.mode]}. ${isSpecial(r.mode)?'Its entry fee is not refunded.':`${r.ringsLeft} unused round rings will be forfeited.`} Inventory and confirmed catches stay.</p>`:'';
+ const r=state().round;return r?.status==='active'&&r.mode!==mode?`<p class="game-inline-note">Switching ends ${MODE_LABELS[r.mode]}. ${isSpecial(r.mode)?'Its entry fee is not refunded.':`${r.ringsLeft} unused round rings will be forfeited.`} Other rings and confirmed catches stay.</p>`:'';
 }
 function renderModal():void {
  const disabled=busy;const s=state();
@@ -267,9 +268,9 @@ function renderModal():void {
   const packs=buying?`<div class="game-pack-grid" role="group" aria-label="Ring packs">${RULES.rings.packages.map(p=>`<button type="button" class="game-pack ${p.id===classicPack?'selected':''}" aria-pressed="${p.id===classicPack}" data-action="classic-pack:${p.id}"${disabled?' disabled':''}><span class="pack-ring" aria-hidden="true"></span><strong>${p.rings} <small>Rings</small></strong><span class="pack-price">${p.coins} Coins</span>${p.rings===100?'<em>5 rounds</em>':'<em>1 round</em>'}</button>`).join('')}</div>`:'';
   const startVerb=s.round?.status==='active'&&s.round.mode!=='classic'?'Switch':'Start';
   const label=exchangeOnly?`${pack.coins} Coins · Exchange`:buying?`${pack.coins} Coins · ${startVerb}`:`Use 20 rings · ${startVerb}`;
-  panel(exchangeOnly?'Ring counter':'Classic Toss',`<div class="classic-hero" aria-hidden="true"><img src="/assets/game/products/brocade-lion.webp" alt=""><img src="/assets/game/products/bamboo-panda.webp" alt=""><img src="/assets/game/products/jade-rabbit.webp" alt=""><span></span></div><p class="game-caption">${exchangeOnly?'Pick your rings for the next round.':'20 rings. One round. Bring home your favorites.'}</p>${packs}${balance()}${exchangeOnly?'':`<p class="classic-completion-note">${CLASSIC_COMPLETION} Pausing or refreshing keeps the same saved round.</p>`+switchWarning('classic')}${gameAgeField()}${buying&&s.coins<pack.coins?inlineReward():''}<p class="safe-note">${buying&&!exchangeOnly?`${pack.rings} rings added · 20 used now${pack.rings>20?' · 80 stay in inventory':''}`:exchangeOnly?'Exchange only. Start whenever you are ready.':'Uses inventory · No extra coin charge'}</p>`,button('Cancel','close')+button(label,exchangeOnly?'exchange-selected':'classic-start','primary',disabled||gameAgeBlocked()||(buying&&s.coins<pack.coins)));return;
+  panel(exchangeOnly?'Ring counter':'Classic Toss',`<div class="classic-hero" aria-hidden="true"><img src="/assets/game/products/brocade-lion.webp" alt=""><img src="/assets/game/products/bamboo-panda.webp" alt=""><img src="/assets/game/products/jade-rabbit.webp" alt=""><span></span></div><p class="game-caption">${exchangeOnly?'Add rings to your available balance.':'20 rings. One round. Bring home your favorites.'}</p>${packs}${balance()}${exchangeOnly?'':`<p class="classic-completion-note">${CLASSIC_COMPLETION} Pausing or refreshing keeps the same saved round.</p>`+switchWarning('classic')}${gameAgeField()}${buying&&s.coins<pack.coins?inlineReward():''}<p class="safe-note">${buying&&!exchangeOnly?`${pack.rings} rings added · 20 used now${pack.rings>20?' · 80 remain for later rounds':''}`:exchangeOnly?'Adds to your available rings. No round is started.':'20 rings per round · No extra coin charge'}</p>`,button('Cancel','close')+button(label,exchangeOnly?'exchange-selected':'classic-start','primary',disabled||gameAgeBlocked()||(buying&&s.coins<pack.coins)));return;
  }
- if(modal==='graphics'){panel('Let’s restore the view','<p>The game view was interrupted. New throws are paused while the original saved record is checked.</p><div class="notice">Confirmed catches and unallocated inventory stay. An unsettled throw needs its original result before another throw can start.</div>',button('Check saved round','restore-view','primary',disabled));return;}
+ if(modal==='graphics'){panel('Let’s restore the view','<p>The game view was interrupted. New throws are paused while the original saved record is checked.</p><div class="notice">Confirmed catches and your other rings stay. An unsettled throw needs its original result before another throw can start.</div>',button('Check saved round','restore-view','primary',disabled));return;}
  if(modal==='coins-low'){panel('Not enough coins',`${balance()}<p>${escapeHTML(success||'Choose a pack or mode within your balance.')} Claim available daily rewards or return when more coins are available.</p>`,button('Daily rewards','daily','primary')+button('Back to the stall','close'));return;}
  if(modal==='daily'){
   const day=dailyAt(s,Date.now());
@@ -296,13 +297,13 @@ function renderModal():void {
  }
  if(modal==='resume'){
   const r=s.round;if(!r){panel('No unfinished round','<p>Your last confirmed record has no active round.</p>',button('Back to the stall','close','primary'));return;}
-  panel('Your round is still here',`<div class="eyebrow">${MODE_LABELS[r.mode]} · This browser</div><div class="result-grid"><div><strong>${isClearing(r.mode)?r.throws:r.ringsLeft}</strong><span>${isClearing(r.mode)?'Rings used':'Rings left'}</span></div><div><strong>${r.score}</strong><span>Points so far</span></div><div><strong>${s.inventory}</strong><span>Inventory</span></div></div><p>Resume the same saved round, without assigning more rings or charging coins again.</p>${r.pendingShot?'<div class="notice">A throw is paused. Resume it, or leave this round to discard its unconfirmed result.</div>':''}`,button('Resume round','resume','primary')+button('Leave this round','leave','',disabled));return;
+  panel('Your round is still here',`<div class="eyebrow">${MODE_LABELS[r.mode]} · This browser</div><div class="result-grid"><div><strong>${isClearing(r.mode)?r.throws:r.ringsLeft}</strong><span>${isClearing(r.mode)?'Rings used':'Rings left'}</span></div><div><strong>${r.score}</strong><span>Points so far</span></div><div><strong>${availableRings(s)}</strong><span>Available rings</span></div></div><p>Resume the same saved round, without assigning more rings or charging coins again.</p>${r.pendingShot?'<div class="notice">A throw is paused. Resume it, or leave this round to discard its unconfirmed result.</div>':''}`,button('Resume round','resume','primary')+button('Leave this round','leave','',disabled));return;
  }
  if(modal==='leave'||modal.startsWith('switch:')){
   const remaining=s.round?.ringsLeft??0;
-  panel(modal.startsWith('switch:')?`Switch to ${MODE_LABELS[modal.slice(7) as Mode]}?`:'Leave this round?',`<p>${isSpecial(s.round?.mode??'')?'Leaving closes this paid round. The entry fee is not refunded.':`The ${remaining} unused rings already assigned to this round will be forfeited.`}</p>${s.round?.pendingShot?'<p>The paused throw will be discarded without scoring. Spent coins and assigned rings are not refunded.</p>':''}<div class="notice">Unallocated inventory and confirmed catches stay. An abandoned round does not count as a completed-round task.</div>`,button('Keep playing','close','primary')+button(modal.startsWith('switch:')?'Leave and switch':'Leave round','confirm-leave','',disabled));return;
+  panel(modal.startsWith('switch:')?`Switch to ${MODE_LABELS[modal.slice(7) as Mode]}?`:'Leave this round?',`<p>${isSpecial(s.round?.mode??'')?'Leaving closes this paid round. The entry fee is not refunded.':`The ${remaining} unused rings already assigned to this round will be forfeited.`}</p>${s.round?.pendingShot?'<p>The paused throw will be discarded without scoring. Spent coins and assigned rings are not refunded.</p>':''}<div class="notice">Other available rings and confirmed catches stay. An abandoned round does not count as a completed-round task.</div>`,button('Keep playing','close','primary')+button(modal.startsWith('switch:')?'Leave and switch':'Leave round','confirm-leave','',disabled));return;
  }
- if(modal==='expired'){panel('This round has expired',`<p>The saved round is more than 24 hours old. Its unused assigned rings expire; your unallocated inventory and confirmed catches stay.</p>${balance()}`,button('Check saved record','expire','primary',disabled));return;}
+ if(modal==='expired'){panel('This round has expired',`<p>The saved round is more than 24 hours old. Its unused assigned rings expire; your other available rings and confirmed catches stay.</p>${balance()}`,button('Check saved record','expire','primary',disabled));return;}
  if(modal==='result'){
   const r=s.round;if(!r)return;
   panel(`${MODE_LABELS[r.mode]} · ${r.status==='complete'?'Results':'Round ended'}`,ScoreResult(s,r),button('Back to the stall','close')+button('Play again',isSpecial(r.mode)?`special:${r.mode}`:'classic-intro','primary')+button('My scores','scores'));return;
@@ -448,7 +449,7 @@ async function dispatch(action:string):Promise<void> {
   const next=modal.startsWith('switch:')?modal.slice(7) as Mode:null;
   if(await transact({type:'leave',discardPending:true})){flightAbort?.abort();await physicsFlight;vendorFeedback.dismiss();engine.configureRound?.(state().round);if(next)openModal(isSpecial(next)?'special:'+next:next==='classic'?'classic-intro':'resume');else openModal('result');}return;
  }
- if(action==='expire'){flightAbort?.abort();await transact({type:'expire'},()=>{closeModal();toast('Expired round closed. Inventory and confirmed catches stay.');});return;}
+ if(action==='expire'){flightAbort?.abort();await transact({type:'expire'},()=>{closeModal();toast('Expired round closed. Other rings and confirmed catches stay.');});return;}
  if(action==='query-save'){await querySave();return;}
  if(action==='retry-save'&&lastOperation){const cmd=lastOperation;await transact(cmd,()=>{closeModal();toast('Action saved.');});return;}
  if(action==='privacy-choices'){openModal(action,action);return;}

@@ -54,5 +54,5 @@ test('both exchange tickets stay available during a round while older physics is
  assert.match(page,/id="throw-power"/);
  assert.match(page,/data-action="quick-pack:rings-20"/);
  assert.match(page,/data-action="quick-pack:rings-100"/);
- assert.match(page,/data-stat="inventory">80</);
+ assert.match(page,/data-stat="rings">99</);
 });
