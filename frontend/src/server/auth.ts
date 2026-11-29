@@ -47,22 +47,31 @@ export async function handleAuth(req:Request,env:AuthEnv,deps:{fetch?:typeof fet
   return new Response(null,{status:302,headers:{...privateHeaders,Location:target.href,'Set-Cookie':setCookie(url,'oauth',state,600)}});
  }
  if(path==='/api/auth/google/callback'&&req.method==='GET'){
+  // Diagnostics contain only fixed stage/error codes, never provider tokens or user data.
+  let stage='configuration';
+  const failed=(reason='unexpected')=>{console.warn(JSON.stringify({event:'oauth_callback_failed',stage,reason}));return finish('failed');};
   const finish=(status:string,session?:string)=>{const h=new Headers({...privateHeaders,Location:url.origin+'/?auth='+status});h.append('Set-Cookie',setCookie(url,'oauth','',0));if(session)h.append('Set-Cookie',setCookie(url,'session',session,30*86400));return new Response(null,{status:302,headers:h});};
   try{
-   if(!clientId||!clientSecret)return finish('failed');
+   if(!clientId||!clientSecret)return failed('missing_credentials');
+   stage='state';
    const state=url.searchParams.get('state')||'',code=url.searchParams.get('code');
    if(!/^[a-f0-9]{64}$/.test(state)||cookie(req,cookieName(url,'oauth'))!==state)return finish('invalid');
    const attempt=await db.prepare('DELETE FROM oauth_attempts WHERE state_hash=? AND expires>? RETURNING verifier,nonce').bind(await hash(state),now).first<{verifier:string;nonce:string}>();
    if(!attempt)return finish('expired');if(url.searchParams.has('error'))return finish('cancelled');if(!code||code.length>4096)return finish('invalid');
+   stage='token_exchange';
    const tokenResponse=await (deps.fetch||fetch)('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:clientId,client_secret:clientSecret,code,code_verifier:attempt.verifier,grant_type:'authorization_code',redirect_uri:url.origin+'/api/auth/google/callback'}),signal:AbortSignal.timeout(15000)});
-   if(!tokenResponse.ok)return finish('failed');const token=await tokenResponse.json() as {id_token?:string};if(!token.id_token)return finish('failed');
+   if(!tokenResponse.ok){const error=await tokenResponse.json().catch(()=>null) as {error?:string}|null;return failed(['invalid_client','invalid_grant','unauthorized_client','invalid_request'].includes(error?.error||'')?error!.error:'provider_rejected');}
+   const token=await tokenResponse.json() as {id_token?:string};if(!token.id_token)return failed('missing_id_token');
+   stage='identity_verification';
    const identity=await (deps.verify||verifyGoogle)(token.id_token,clientId,attempt.nonce);
+   stage='account_write';
    await db.prepare('INSERT INTO account_users(id,google_sub,email,name,created,updated) VALUES(?,?,?,?,?,?) ON CONFLICT(google_sub) DO UPDATE SET email=excluded.email,name=excluded.name,updated=excluded.updated').bind(crypto.randomUUID(),identity.sub,String(identity.email).slice(0,320),String(identity.name||'Player').slice(0,120),now,now).run();
-   const user=await db.prepare('SELECT id FROM account_users WHERE google_sub=?').bind(identity.sub).first<{id:string}>();if(!user)return finish('failed');
+   const user=await db.prepare('SELECT id FROM account_users WHERE google_sub=?').bind(identity.sub).first<{id:string}>();if(!user)return failed('missing_user');
+   stage='session_write';
    const old=cookie(req,cookieName(url,'session'));if(old)await db.prepare('DELETE FROM account_sessions WHERE token_hash=?').bind(await hash(old)).run();
    const session=random();await db.prepare('INSERT INTO account_sessions(token_hash,user_id,expires) VALUES(?,?,?)').bind(await hash(session),user.id,now+30*86400000).run();
    return finish('signed-in',session);
-  }catch{return finish('failed');}
+  }catch(error){const code=error&&typeof error==='object'&&'code' in error?String(error.code):'';return failed(['ERR_JWT_EXPIRED','ERR_JWT_CLAIM_VALIDATION_FAILED','ERR_JWS_SIGNATURE_VERIFICATION_FAILED','ERR_JWKS_TIMEOUT','ERR_JWKS_NO_MATCHING_KEY'].includes(code)?code:'unexpected');}
  }
  const raw=cookie(req,cookieName(url,'session')),sessionHash=raw?await hash(raw):'';
  const user=/^[a-f0-9]{64}$/.test(raw)?await db.prepare('SELECT u.id,u.email,u.name,u.progress,u.revision FROM account_sessions s JOIN account_users u ON s.user_id=u.id WHERE s.token_hash=? AND s.expires>?').bind(sessionHash,now).first<User>():null;

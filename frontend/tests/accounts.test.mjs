@@ -32,6 +32,16 @@ test('OAuth credentials strip pasted whitespace consistently across redirect, to
  for(const field of ['GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET']){const missing=env();missing[field]=' \r\n\t';assert.equal((await handleAuth(req('/api/auth/google/start'),missing)).status,503);assert.equal(missing.sql.prepare('SELECT COUNT(*) n FROM oauth_attempts').get().n,0);missing.sql.close();}
 });
 
+test('callback diagnostics identify the failing stage without logging credentials, tokens or provider descriptions',async()=>{
+ const e=env(),warnings=[],previous=console.warn;console.warn=value=>warnings.push(JSON.parse(value));
+ try{
+  const attempt=async(deps)=>{const start=await handleAuth(req('/api/auth/google/start'),e),state=new URL(start.headers.get('Location')).searchParams.get('state');return handleAuth(req('/api/auth/google/callback?state='+state+'&code=private-code',{headers:{Cookie:'__Host-folkplay_oauth='+state}}),e,deps);};
+  const rejected=await attempt({fetch:async()=>Response.json({error:'invalid_client',error_description:'private-provider-description'},{status:401})});assert.equal(rejected.headers.get('Location'),origin+'/?auth=failed');assert.deepEqual(warnings.pop(),{event:'oauth_callback_failed',stage:'token_exchange',reason:'invalid_client'});
+  await attempt({fetch:async()=>Response.json({id_token:'private-token'}),verify:async()=>{throw new Error('private-sensitive-error');}});assert.deepEqual(warnings.pop(),{event:'oauth_callback_failed',stage:'identity_verification',reason:'unexpected'});
+  assert.equal(e.sql.prepare('SELECT COUNT(*) n FROM account_users').get().n,0);
+ }finally{console.warn=previous;e.sql.close();}
+});
+
 test('wrong-browser state, cancellation and expired state never create an account',async()=>{
  const e=env(),start=await handleAuth(req('/api/auth/google/start'),e),state=new URL(start.headers.get('Location')).searchParams.get('state');
  assert.equal((await handleAuth(req('/api/auth/google/callback?state='+state+'&code=unit'),e)).headers.get('Location'),origin+'/?auth=invalid');
