@@ -1,3 +1,4 @@
+import {activeFrame} from '../member-perks.js';
 import {rankingQuery} from './ranking-query.js';
 import {sessionUser} from './auth.js';
 import type {AuthEnv} from './auth.js';
@@ -31,7 +32,7 @@ export async function handleLeaderboards(req:Request,env:AuthEnv):Promise<Respon
  const leaders=offset===0?entries.slice(0,3):(await db.prepare(query+' SELECT * FROM ranked ORDER BY rank,player LIMIT 3').bind(...params).all!<RankingEntry>()).results;
  const count=await db.prepare(query+' SELECT COUNT(*) n FROM ranked').bind(...params).first<{n:number}>();
  const stored=user?await db.prepare('SELECT public_id,nickname,country,avatar,listed FROM ranking_profiles WHERE user_id=?').bind(user.id).first<RankingProfile&{public_id:string;listed:boolean}>():null;
- const profile=stored?{nickname:stored.nickname,country:stored.country,avatar:stored.avatar,listed:!!stored.listed}:null;
+ const profile=stored?{nickname:stored.nickname,country:stored.country,avatar:stored.avatar,listed:!!stored.listed,frame:user?.progress?activeFrame(JSON.parse(user.progress),now):'none'}:null;
  const mine=stored?await db.prepare(query+' SELECT * FROM ranked WHERE player=?').bind(...params,stored.public_id).first<RankingEntry>():null;
  const previous=mine&&mine.rank>1?await db.prepare(query+' SELECT score FROM ranked WHERE rank<? ORDER BY rank DESC,player LIMIT 1').bind(...params,mine.rank).first<{score:number}>():null;
  const attempted=user?await db.prepare("SELECT * FROM ranking_rounds WHERE user_id=? AND kind='daily' AND day=? AND first_at IS NOT NULL LIMIT 1").bind(user.id,today).first<{score:number;throws:number}>():null;

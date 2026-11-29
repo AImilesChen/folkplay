@@ -1,3 +1,4 @@
+import {boothTargets} from './booth-layout.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
@@ -27,7 +28,7 @@ export class ThreeRapierEngine implements GameEngine {
  readonly available=true;
  private catchListener:(event:CatchConfirmation)=>void=()=>{};private lastInstant=false;
  onCatch(listener:(event:CatchConfirmation)=>void){this.catchListener=listener;return ()=>{this.catchListener=()=>{};};}
- captureInput(input:ThrowInput):ThrowInput{return this.version==='rapier-0.21-v11'?{...input,experience:2,catchRule:3,...(this.actor instanceof SpriteVendorActor?{vendorMotion:this.round?.challenge||this.settings.reduceMotion?{from:0,to:0}:this.actor.motionInput}:{})}:input;}
+ captureInput(input:ThrowInput):ThrowInput{return this.version==='rapier-0.21-v11'?{...input,boothSeed:this.round?.boothSeed,experience:2,catchRule:3,...(this.actor instanceof SpriteVendorActor?{vendorMotion:this.round?.challenge||this.settings.reduceMotion?{from:0,to:0}:this.actor.motionInput}:{})}:input;}
  captureFrame():HTMLCanvasElement{
   if(!this.renderer||!this.version||this.loading||this.lost||this.disposed)throw new Error('Wait for the game to finish loading, then retry.');
   // Copy immediately after drawing; no persistent WebGL drawing buffer is needed.
@@ -39,7 +40,7 @@ export class ThreeRapierEngine implements GameEngine {
  private renderer:T.WebGLRenderer|null=null;private scene=new T.Scene();private camera:T.PerspectiveCamera|T.OrthographicCamera=new T.PerspectiveCamera(43,1,.02,60);private host:HTMLElement|null=null;private observer:ResizeObserver|null=null;
  private settings:Settings={sound:true,volume:70,subtitles:true,quality:'auto',reduceMotion:false};private round:Round|null=null;private listener:()=>void=()=>{};
  private desired:PhysicsVersion=PHYSICS_VERSION;private version:PhysicsVersion|null=null;private loading:Promise<void>|null=null;
- private targets:TargetSpec[]=[];private meshes=new Map<string,MeshData>();private productGroups=new Map<string,T.Group>();private vendor:T.Group|null=null;
+ private originalTargets:TargetSpec[]=[];private boothSeed=0;private displayedBooth=-1;private targets:TargetSpec[]=[];private meshes=new Map<string,MeshData>();private productGroups=new Map<string,T.Group>();private vendor:T.Group|null=null;
  private fitPoints:T.Vector3[]=[];
  private actor:VendorActor|NaturalVendorActor|SpriteVendorActor|null=null;private aimInput:ThrowInput={x:0,power:0};private heldOrigin=new T.Vector3();private speaking=false;
  private readMouth:(()=>number)|undefined;
@@ -57,13 +58,21 @@ export class ThreeRapierEngine implements GameEngine {
   this.configure(this.settings);this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(host);this.tick(0);await this.ensureWorld();
  }
  configure(settings:Settings):void{this.settings={...settings};if(this.renderer){this.renderer.setPixelRatio(Math.min(devicePixelRatio,settings.quality==='low'?1:1.5));this.renderer.shadowMap.enabled=settings.quality!=='low';this.resize();}if(settings.reduceMotion)this.dismissFeedback();}
+ configureBooth(seed:number):void{this.boothSeed=seed;this.syncBooth();}
+ private syncBooth():void{
+  if(this.active||!this.version||!this.originalTargets.length)return;
+  const seed=this.version===PHYSICS_VERSION?(this.round?(this.round.boothSeed||0):this.boothSeed):0;if(seed===this.displayedBooth)return;
+  this.targets=boothTargets(this.originalTargets,seed);this.displayedBooth=seed;
+  for(const t of this.targets){if(t.kind==='vendor')continue;const g=this.productGroups.get(t.id);if(g){g.position.set(t.x,t.top,t.z);g.userData.baseY=t.top;}}
+  if(this.host)this.host.dataset.boothSeed=String(seed);
+ }
  configureRound(round:Round|null):void{
   // Closed rounds remain in the score record, but never restore their scene objects.
   const next=round?.status==='active'?round:null,changed=next?.id!==this.round?.id;
   this.round=next;if(next?.mode!=='magic')delete this.aimInput.ringScale;
   if(!this.active&&(!next||changed)){if(this.ring)this.ring.visible=false;this.extraRings.forEach(r=>{r.visible=false;});this.dismissFeedback();if(this.host)this.host.dataset.activeRings='0';}
   this.desired=next?(next.physicsVersion??'rapier-0.21-v1'):PHYSICS_VERSION;
-  if(this.host&&!this.active&&this.version!==this.desired)void this.ensureWorld().catch(()=>this.listener());else {this.syncCrown();this.syncCleared();this.syncRingTrail();}
+  if(this.host&&!this.active&&this.version!==this.desired)void this.ensureWorld().catch(()=>this.listener());else {this.syncBooth();this.syncCrown();this.syncCleared();this.syncRingTrail();}
  }
  private syncRingTrail():void{
   const r=this.round,landings=r?.landedRings??[];
@@ -86,7 +95,7 @@ export class ThreeRapierEngine implements GameEngine {
    const [manifest,buffer]=await Promise.all([assets.manifest,assets.collision,initPhysics()]);
    const spriteVendor=version==='rapier-0.21-v10'||version==='rapier-0.21-v11';
    if(manifest.version!==version||manifest.targets.length!==(legacy?5:(version==='rapier-0.21-v9'||spriteVendor)?41:31)||buffer.byteLength!==manifest.bytes)throw new Error('Incompatible physics assets');
-   if(this.disposed)throw new Error('View closed');this.releaseScene();this.scene=new T.Scene();this.targets=manifest.targets;this.meshes=decodeMeshes(buffer,this.targets);this.productGroups.clear();this.vendor=null;this.crownCount=-1;
+   if(this.disposed)throw new Error('View closed');this.releaseScene();this.scene=new T.Scene();this.originalTargets=structuredClone(manifest.targets);this.displayedBooth=-1;this.targets=manifest.targets;this.meshes=decodeMeshes(buffer,this.targets);this.productGroups.clear();this.vendor=null;this.crownCount=-1;
    this.fitPoints=[];for(const target of this.targets){const box=new T.Box3().setFromArray(this.meshes.get(target.id)!.positions);for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y+(target.kind==='vendor'?.10:0)])for(const z of [box.min.z,box.max.z])this.fitPoints.push(new T.Vector3(x+target.x,y+target.top,z+target.z));}const hold=legacy?legacyPosition:launchPosition;for(const x of [-.2,.2])for(const z of [-.2,.2])this.fitPoints.push(new T.Vector3(hold.x+x,hold.y,hold.z+z));
    if(['rapier-0.21-v5','rapier-0.21-v6','rapier-0.21-v7','rapier-0.21-v8','rapier-0.21-v9','rapier-0.21-v10','rapier-0.21-v11'].includes(version))await buildEnvironment(this.scene,this.targets,legacy,spriteVendor,version==='rapier-0.21-v11',!!this.host?.closest('.stall-shell'));
    else buildPreviousEnvironment(this.scene,this.targets,legacy);
@@ -125,7 +134,7 @@ export class ThreeRapierEngine implements GameEngine {
    }
    else if(this.vendor){this.actor=(version==='rapier-0.21-v8'||version==='rapier-0.21-v9')?new NaturalVendorActor(this.vendor,this.targets.find(t=>t.kind==='vendor')!.height):new VendorActor(this.vendor);this.actor.speak(this.speaking);}
    this.particles=new T.InstancedMesh(new T.OctahedronGeometry(.020,0),new T.MeshBasicMaterial({color:0xffd46c}),72);this.particles.visible=false;this.particles.frustumCulled=false;for(let i=0;i<72;i++)this.particles.setColorAt(i,new T.Color([0xffda72,0xffad58,0xff687c,0xffefbf][i%4]!));this.scene.add(this.particles);
-   this.version=version;this.host!.dataset.engine='ready';this.host!.dataset.physicsVersion=version;this.host!.dataset.targetCount=String(this.targets.filter(t=>t.kind!=='vendor').length);this.syncCrown();this.syncCleared();this.aim(legacy?{x:-.225,power:.16}:{x:-.10762254901960785,power:0});this.guide.visible=false;this.resize();
+   this.version=version;this.syncBooth();this.host!.dataset.engine='ready';this.host!.dataset.physicsVersion=version;this.host!.dataset.targetCount=String(this.targets.filter(t=>t.kind!=='vendor').length);this.syncCrown();this.syncCleared();this.aim(legacy?{x:-.225,power:.16}:{x:-.10762254901960785,power:0});this.guide.visible=false;this.resize();
    if(loading)loading.hidden=true;
   }catch(e){if(loading)loading.hidden=true;if(error)error.hidden=false;throw e;}
  }

@@ -1,3 +1,4 @@
+import {boothTargets} from '../game/booth-layout.js';
 import {initPhysics,decodeMeshes,TossSimulation} from '../game/physics.js';
 import type {ReplayTemplate} from '../game/physics.js';
 import type {CollisionManifest,MeshData,PendingThrow,PhysicalResult} from '../game/types.js';
@@ -16,6 +17,6 @@ async function assets(binding:ReplayAssets){
 }
 export async function replayRankingThrow(binding:ReplayAssets,input:PendingThrow):Promise<PhysicalResult>{
  if(input.physicsVersion!=='rapier-0.21-v11'||input.experience!==2||input.catchRule!==3)throw new Error('Unsupported ranked physics');
- const world=await assets(binding),sim=new TossSimulation(structuredClone(world.manifest.targets),world.meshes,input,undefined,input.vendorMotion?{restore:world.template}:{});
+ const world=await assets(binding),sim=new TossSimulation(boothTargets(world.manifest.targets,input.boothSeed||0),world.meshes,input,undefined,!input.boothSeed&&input.vendorMotion?{restore:world.template}:{});
  try{let result:PhysicalResult|null=null;while(!result)result=sim.step();return result;}finally{sim.dispose();}
 }

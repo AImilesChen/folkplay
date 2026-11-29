@@ -59,3 +59,32 @@ test('legacy score history stays personal; corrupt save is recoverable instead o
 test('profile editor is opt-in and account is an allowed in-place OAuth return destination',()=>{
  const html=AccountProfileForm(null);assert(html.includes('name="listed"'));assert(!html.includes('name="listed" checked'));assert(html.includes('Choose country / region'));assert.equal(loginReturnPath('/account/#membership'),'/account/#membership');
 });
+
+
+test('member refresh quota and avatar choice are server-authoritative, idempotent and transaction guarded',async()=>{
+ const f=await fixture();
+ assert.equal((await f.raw({type:'avatar-frame',frame:'jade',member:true})).status,400);
+ const denied=await f.raw({type:'refresh-booth',expectedCost:0,member:true});assert.equal(denied.status,400);assert.equal(f.state().coins,100);
+ const until=Date.now()+86400000;f.sql.prepare("INSERT INTO billing_subscriptions VALUES('perk-sub','one',?,0,0,?)").run(until,Date.now());
+ for(let i=0;i<3;i++)await f.command({type:'refresh-booth',expectedCost:0},'free-refresh-'+i);
+ assert.equal(f.state().daily.freeRefreshesUsed,3);assert.equal(f.state().coins,100);
+ await f.command({type:'refresh-booth',expectedCost:0},'free-refresh-2');assert.equal(f.state().coins,100);
+ assert.equal((await f.raw({type:'refresh-booth',expectedCost:0})).status,400);
+ const paid=await f.command({type:'refresh-booth',expectedCost:10});assert.equal(paid.coins,90);
+ await f.command({type:'avatar-frame',frame:'jade'});assert.equal((await f.dashboard()).progress.avatarFrame,'jade');
+ f.race();assert.equal((await f.raw({type:'refresh-booth',expectedCost:10})).status,409);assert.equal(f.state().coins,90);
+ f.sql.prepare("UPDATE billing_subscriptions SET revoked=1 WHERE user_id='one'").run();
+ assert.equal((await f.raw({type:'avatar-frame',frame:'neon'})).status,400);assert.equal(f.state().avatarFrame,'jade');
+ f.sql.close();
+});
+
+test('equipped frame is shared by account, total and daily podium, and stops displaying at expiry',async()=>{
+ const f=await fixture(),now=Date.now(),p=f.state();p.vipUntil=now+86400000;p.avatarFrame='sakura';
+ f.sql.prepare("UPDATE account_users SET progress=? WHERE id='one'").run(JSON.stringify(p));
+ await handleLeaderboards(request('/api/leaderboards/profile',{nickname:'Framed Panda',country:'US',avatar:'bamboo-panda',listed:true}),f.env);
+ for(const kind of ['classic','daily'])f.sql.prepare("INSERT INTO ranking_rounds(id,user_id,kind,day,physics_version,state,first_at,throws,score,hits,created,updated) VALUES(?,'one',?,?,'rapier-0.21-v11','complete',?,20,12,3,?,?)").run('frame-'+kind,kind,utcDay(now),now,now,now);
+ assert.equal((await f.dashboard()).profile.frame,'sakura');
+ for(const period of ['total','daily']){const data=await (await handleLeaderboards(request('/api/leaderboards?period='+period),f.env)).json();assert.equal(data.entries[0].frame,'sakura');assert.equal(data.leaders[0].frame,'sakura');}
+ p.vipUntil=now-1;f.sql.prepare("UPDATE account_users SET progress=? WHERE id='one'").run(JSON.stringify(p));
+ const board=await (await handleLeaderboards(request('/api/leaderboards'),f.env)).json();assert.equal(board.entries[0].frame,'none');assert.equal((await f.dashboard()).profile.frame,'none');assert.equal(f.state().avatarFrame,'sakura');f.sql.close();
+});

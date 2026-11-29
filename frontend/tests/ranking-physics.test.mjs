@@ -11,3 +11,14 @@ test('cached ranking world preserves every physical outcome and vendor trajector
   assert.deepEqual(run(true),run(false),'input '+i);
  }
 });
+
+
+test('refreshed booth uses identical live and server collision layouts',async()=>{
+ const {boothTargets}=await import('../.compiled/game/booth-layout.js');const {replayRankingThrow}=await import('../.compiled/server/ranking-physics.js');
+ await initPhysics();const manifest=JSON.parse(await readFile('public/assets/game/lineup-v11/manifest.json','utf8')),bytes=await readFile('public/assets/game/lineup-v11/collision.bin'),buffer=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),meshes=decodeMeshes(buffer,manifest.targets);
+ const binding={fetch:async req=>new Response(new URL(req.url).pathname.endsWith('.json')?JSON.stringify(manifest):buffer)};
+ for(const seed of [101,123456]){const input={x:-.1,power:.2,experience:2,catchRule:3,boothSeed:seed,vendorMotion:{from:0,to:0},shot:'layout-'+seed,step:0,physicsVersion:'rapier-0.21-v11'};
+  const sim=new TossSimulation(boothTargets(manifest.targets,seed),meshes,input);let live;try{while(!(live=sim.step())){}}finally{sim.dispose();}
+  assert.deepEqual(await replayRankingThrow(binding,input),live);
+ }
+});

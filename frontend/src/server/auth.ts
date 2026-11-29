@@ -116,7 +116,8 @@ export async function handleAuth(req:Request,env:AuthEnv,deps:{fetch?:typeof fet
    const progress=structuredClone(guest);delete progress.previewCreditGranted;
    // Imported guest resources are promotional, never purchase records or VIP rights.
    delete progress.daily.loginCoinsGranted;
-   delete progress.vipUntil;
+   delete progress.vipUntil;delete progress.avatarFrame;delete progress.daily.freeRefreshesUsed;
+   if(progress.checkin)progress.checkin.bonusGranted=Math.min(progress.checkin.bonusGranted,RULES.coins.weeklyExtraFree);
    if(progress.round){delete progress.round.challenge;if(progress.round.pendingThrow)delete progress.round.pendingThrow.authoritative;}
    await db.prepare('UPDATE account_users SET progress=?,revision=?,updated=? WHERE id=? AND progress IS NULL').bind(JSON.stringify(progress),progress.revision,now,user.id).run();
    const stored=await db.prepare('SELECT progress FROM account_users WHERE id=?').bind(user.id).first<{progress:string}>();return reply({progress:JSON.parse(stored!.progress),imported:true});
@@ -124,15 +125,16 @@ export async function handleAuth(req:Request,env:AuthEnv,deps:{fetch?:typeof fet
   if(path==='/api/account/command'&&req.method==='POST'){
    const input=await body(req),cmd=input.command as Command,id=input.id;
    if(!cmd||typeof cmd!=='object'||typeof id!=='string'||!/^[\w:-]{1,120}$/.test(id)||!Number.isSafeInteger(input.revision))return reply({code:'invalid',error:'Invalid game action.'},400);
-   const allowed=['age','exchange','login','share-start','share-claim','mission','start','challenge-start','leave','settings','throw','checkpoint','settle','expire'];
+   const allowed=['age','exchange','login','refresh-booth','avatar-frame','share-start','share-claim','mission','start','challenge-start','leave','settings','throw','checkpoint','settle','expire'];
    if(!allowed.includes(cmd.type))return reply({code:'invalid',error:'Unknown game action.'},400);
    const current=user.progress?JSON.parse(user.progress) as Progress:newProgress(now);
    if(!validProgress(current))return reply({code:'corrupt',error:'The cloud record needs recovery. No changes were made.'},409);
    if(current.receipts.some(r=>r.id===id)){applyCommand(current,cmd,id,now);return reply({progress:current});}
    if(input.revision!==current.revision)return reply({code:'conflict',error:'Progress changed on another device. The latest cloud record has been loaded.',progress:current},409);
-   const vip=cmd.type==='login'?(await membership(env,user.id,now)).active:false;
+   const vip=['login','refresh-booth','avatar-frame'].includes(cmd.type)?(await membership(env,user.id,now)).active:false;
    const base=await settleDailyBeforeLeaving(env,user.id,current,cmd,now),trusted=await authoritativeCommand(env,user.id,base,cmd);
-   const next=applyCommand(base,trusted,id,now,false,vip?RULES.coins.dailyLoginVipTotal:RULES.coins.dailyLoginFree);
+   const next=applyCommand(base,trusted,id,now,false,vip?RULES.coins.dailyLoginVipTotal:RULES.coins.dailyLoginFree,{member:vip,...(cmd.type==='refresh-booth'?{boothSeed:crypto.getRandomValues(new Uint32Array(1))[0]||1}:{})});
+   if(['login','refresh-booth','avatar-frame'].includes(cmd.type)&&vip)next.vipUntil=(await membership(env,user.id,now)).until;
    const receipt=next.receipts.find(r=>r.id===id);if(receipt)receipt.fingerprint=JSON.stringify(cmd);
    const ranking=await rankingChange(env,user.id,current,next,cmd,now,deps.replay);
    if(!validProgress(next)||JSON.stringify(next).length>400000)return reply({code:'invalid',error:'The game action could not be saved.'},400);

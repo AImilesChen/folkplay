@@ -19,6 +19,7 @@ export interface GameEngine {
  setSpeaking?(active:boolean,readMouth?:()=>number):void;
  setPaused?(paused:boolean):void;
  configureRound?(round:Round|null):void;
+ configureBooth?(seed:number):void;
  feedback?(result:ThrowResult,award:Award):void;
  dismissFeedback?():void;
  debugContext?(lost:boolean):void;
@@ -29,10 +30,10 @@ export interface GameEngine {
 /** Loads the GPU/physics code only on a game route, never for reading/policy pages. */
 export class LiveGameEngine implements GameEngine {
  readonly available=true;
- private actual:GameEngine|null=null;private loading:Promise<void>|null=null;private settings:Settings|null=null;private interrupted:()=>void=()=>{};private round:Round|null=null;private paused=false;
+ private boothSeed=0;private actual:GameEngine|null=null;private loading:Promise<void>|null=null;private settings:Settings|null=null;private interrupted:()=>void=()=>{};private round:Round|null=null;private paused=false;
  private speech:{active:boolean;readMouth?:()=>number}={active:false};
  private catchListener:(event:CatchConfirmation)=>void=()=>{};
- mount(host:HTMLElement):Promise<void>{if(this.loading)return this.loading;const assets=new WorldAssets(this.round?.status==='active'?(this.round.physicsVersion??'rapier-0.21-v1'):PHYSICS_VERSION,location.origin);return this.loading=import('./game/three-engine.js').then(async({ThreeRapierEngine})=>{this.actual=new ThreeRapierEngine(assets);this.actual.onInterruption(()=>this.interrupted());this.actual.onCatch?.(this.catchListener);if(this.settings)this.actual.configure(this.settings);this.actual.configureRound?.(this.round);this.actual.setPaused?.(this.paused);this.actual.setSpeaking?.(this.speech.active,this.speech.readMouth);await this.actual.mount!(host);}).catch(error=>{this.actual?.dispose();this.actual=null;this.loading=null;throw error;});}
+ mount(host:HTMLElement):Promise<void>{if(this.loading)return this.loading;const assets=new WorldAssets(this.round?.status==='active'?(this.round.physicsVersion??'rapier-0.21-v1'):PHYSICS_VERSION,location.origin);return this.loading=import('./game/three-engine.js').then(async({ThreeRapierEngine})=>{this.actual=new ThreeRapierEngine(assets);this.actual.onInterruption(()=>this.interrupted());this.actual.onCatch?.(this.catchListener);if(this.settings)this.actual.configure(this.settings);this.actual.configureBooth?.(this.boothSeed);this.actual.configureRound?.(this.round);this.actual.setPaused?.(this.paused);this.actual.setSpeaking?.(this.speech.active,this.speech.readMouth);await this.actual.mount!(host);}).catch(error=>{this.actual?.dispose();this.actual=null;this.loading=null;throw error;});}
  configure(s:Settings):void{this.settings=s;this.actual?.configure(s);}
  onInterruption(listener:()=>void):()=>void{this.interrupted=listener;return ()=>{this.interrupted=()=>{};};}
  aim(input:ThrowInput):void{this.actual?.aim?.(input);}
@@ -42,6 +43,7 @@ export class LiveGameEngine implements GameEngine {
  onCatch(listener:(event:CatchConfirmation)=>void):()=>void{this.catchListener=listener;this.actual?.onCatch?.(listener);return ()=>{this.catchListener=()=>{};this.actual?.onCatch?.(()=>{});};}
  setSpeaking(active:boolean,readMouth?:()=>number):void{this.speech={active,readMouth};this.actual?.setSpeaking?.(active,readMouth);}
  setPaused(paused:boolean):void{this.paused=paused;this.actual?.setPaused?.(paused);}
+ configureBooth(seed:number):void{this.boothSeed=seed;this.actual?.configureBooth?.(seed);}
  configureRound(round:Round|null):void{this.round=round;this.actual?.configureRound?.(round);}
  feedback(result:ThrowResult,award:Award):void{this.actual?.feedback?.(result,award);}
  dismissFeedback():void{this.actual?.dismissFeedback?.();}

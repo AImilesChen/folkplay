@@ -16,6 +16,8 @@ async function storedResult(env:AuthEnv,user:string,round:Round,shot:string):Pro
  return value?JSON.parse(value.result):null;
 }
 export async function authoritativeCommand(env:AuthEnv,user:string,current:Progress,cmd:Command):Promise<Command>{
+ if(cmd.type==='throw'&&current.round?.boothSeed&&cmd.input?.boothSeed!==current.round.boothSeed)throw new DomainError('layout-changed','The booth layout changed. Reload the game before throwing. No ring was used.');
+ if(cmd.type==='throw'&&current.round)return {...cmd,input:{...(cmd.input||{x:0,power:.5}),boothSeed:current.round.challenge?undefined:current.round.boothSeed}};
  if(cmd.type==='expire'&&current.round?.challenge&&current.round.status==='complete')return {type:'leave',discardPending:true};
  if(cmd.type!=='settle'||!current.round||env.RANKING_READY!=='1')return cmd;
  const result=await storedResult(env,user,current.round,cmd.shot);

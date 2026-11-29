@@ -142,3 +142,11 @@ test('a late callback from an older popup cannot erase the current login attempt
  assert.equal(late.headers.getSetCookie().length,0);
  const done=await handleAuth(req('/api/auth/google/callback?state='+state+'&code=current',{headers:{Cookie:cookies}}),e,loginDeps);assert.equal(done.headers.get('Location'),origin+'/pricing/?auth=signed-in');e.sql.close();
 });
+
+
+test('first import preserves guest streak and layout but never imports Plus entitlement or free refresh quota',async()=>{
+ const e=env(),token=await user(e),progress={...newProgress(),age:'accepted',vipUntil:Date.now()+86400000,avatarFrame:'neon',boothSeed:555,checkin:{lastDay:new Date().toISOString().slice(0,10),days:7,bonusGranted:200}};
+ progress.daily.freeRefreshesUsed=3;
+ const response=await handleAuth(req('/api/account/import',{token,body:{progress}}),e),saved=(await response.json()).progress;
+ assert.equal(response.status,200);assert.equal(saved.checkin.days,7);assert.equal(saved.checkin.bonusGranted,150);assert.equal(saved.boothSeed,555);assert.equal(saved.vipUntil,undefined);assert.equal(saved.avatarFrame,undefined);assert.equal(saved.daily.freeRefreshesUsed,undefined);e.sql.close();
+});

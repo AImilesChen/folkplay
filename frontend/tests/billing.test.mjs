@@ -19,10 +19,11 @@ test('pricing distinguishes failed availability from closed sales and keeps retr
  const ready=PricingContent(p,{...disabled,mode:'test',enabled:true,user:true},'',false,false);
  assert.match(ready,/data-billing-mode="test"/);assert.match(ready,/data-action="buy:vip-monthly">Get Plus/);assert.match(ready,/Test checkout/);
 });
-test('pricing lists the original member roadmap without claiming unimplemented perks are active',()=>{
+test('pricing lists implemented member benefits and excludes removed skin and ad promises',()=>{
  const html=PricingContent(newProgress());
- for(const text of ['7-day loyalty bonus','200 bonus coins, provisional','3 free full-booth refreshes / day','avatar frames &amp; collection displays','Ad removal when ads are introduced','Planned','150'])assert(html.includes(text),text);
- assert(html.includes('still in development, not active benefits'));
+ for(const text of ['200 bonus coins on day 7','3 free full-booth refreshes / day','10 original designs','150 bonus coins on day 7','10 exclusive avatar frames'])assert(html.includes(text),text);
+ assert(!html.includes('Planned'));assert(!html.includes('Skins, avatar'));assert(!html.includes('Ad removal when'));
+
 });
 const request=(path,data,auth=true,headers={})=>new Request(origin+'/api/billing/'+path,{method:data===undefined?'GET':'POST',headers:{...(auth?{Cookie:'__Host-folkplay_session='+token}:{}),...(data===undefined?{}:{Origin:origin,'Content-Type':'application/json','X-FolkPlay-Request':'1'}),...headers},...(data===undefined?{}:{body:JSON.stringify(data)})});
 async function fixture(){

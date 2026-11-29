@@ -1,3 +1,4 @@
+import {refreshAllowance} from './member-perks.js';
 import {AccountContent,AccountProfileForm,CoinActivityContent} from './account-page.js';
 import type {AccountTab} from './account-page.js';
 import {loadAccountDashboard} from './account-center.js';
@@ -37,7 +38,7 @@ const physicsLab=(route==='/__dev/game/'||currentLab)&&CONFIG.stage==='frontend-
 const localTestCredits=CONFIG.stage==='frontend-preview'&&['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&(physicsLab||inLab||route==='/'||route==='/games/ring-toss/');
 const progressKey=inLab?'folkplay.frontend-preview.v1':physicsLab?(currentLab?'folkplay.physics-lab.'+route.split('/')[3]:'folkplay.physics-lab.v4'):STORAGE_KEY;
 let activeProgressKey=progressKey;
-let accountDashboard:AccountDashboard|null=null,accountDashboardLoading=true,accountDashboardMessage='',accountTab:AccountTab='classic',accountAllScores=false,accountDashboardRequest=0;
+let accountDashboard:AccountDashboard|null=null,accountDashboardLoading=true,accountDashboardMessage='',accountTab:AccountTab='classic',accountAllScores=false,accountDashboardRequest=0,accountInitialAnchorPending=true;
 let requestedAccountShare=new URLSearchParams(location.search).get('share')==='1',sceneReadyForShare=false;
 let rankingData:RankingData|null=null,rankingPeriod:RankingPeriod=(['total','daily','weekly'].includes(new URLSearchParams(location.search).get('period')||'')?new URLSearchParams(location.search).get('period'):'total') as RankingPeriod,rankingCountry='',rankingOffset=0,rankingMessage='',rankingLoading=true,rankingEditing=false,rankingRequest=0;
 let billingStatus:BillingStatus|null=null,billingMessage='',billingBusy=false,billingChecking=true,billingRequestSequence=0,billingCheckedAt=0;
@@ -204,7 +205,7 @@ function taskRewardFeedback(message:string):void{
 }
 function focusAction(action:string):void {if(!action)return;document.querySelector<HTMLElement>(`[data-action="${CSS.escape(action)}"]`)?.focus();}
 function repaint():void {
- engine.configureRound?.(state().round);vendorFeedback.configure();
+ engine.configureBooth?.(route==='/daily-challenge/'?0:state().boothSeed||0);engine.configureRound?.(state().round);vendorFeedback.configure();
  if(state().round?.id!==aimRound){aimRound=state().round?.id??'';aim=state().round?.physicsVersion&&state().round?.physicsVersion!=='rapier-0.21-v1'?{x:-.10762254901960785,power:0}:{x:-.225,power:.16};}
  if(route==='/collection/'){repaintCollection();updateAccountUi();engine.configure(state().settings);document.documentElement.dataset.reduceMotion=String(state().settings.reduceMotion);return;}
  const focus=(document.activeElement as HTMLElement|null)?.dataset.action;
@@ -482,6 +483,8 @@ async function dispatch(action:string):Promise<void> {
   await transact({type:'exchange',pack:classicPack},()=>{if(route==='/account/'){success='';closeModal();toast(`${offer.rings} rings added to your available rings.`);}else{modal='classic-intro';success='';announce(`${offer.rings} rings added. Ready to start.`);}});return;
  }
  if(action==='inline-login'){if(await acceptGameAge())await transact({type:'login'},()=>{success='Check-in coins added.';announce(success);});return;}
+ if(action==='refresh-booth'){if(route==='/daily-challenge/'||state().round?.status==='active'){toast('Finish this round before refreshing. Daily challenges use a fixed booth.');return;}if(!requireAge())return;try{await engine.prepare('classic','');}catch{toast('Wait for the booth to finish loading. No coins were used.');return;}await transact({type:'refresh-booth',expectedCost:refreshAllowance(state()).cost},()=>toast('Booth refreshed. Current prizes have a new arrangement.'));return;}
+ if(action.startsWith('avatar-frame:')){if(!accountUser){openModal('account');return;}await transact({type:'avatar-frame',frame:action.slice(13) as import('./member-perks.js').AvatarFrame},()=>toast('Avatar frame saved. Your account and leaderboard use this frame.'));return;}
  if(action==='claim-login'){const before=state().coins;if(requireAge())await transact({type:'login'},()=>{const coins=state().coins-before;success=coins+' check-in coins added.';analytics.event('daily_reward_claimed',{count:coins});if(modal)announce(success);else taskRewardFeedback(success);});return;}
  if(action.startsWith('mission:')){if(requireAge())await transact({type:'mission',mission:action.slice(8)},()=>{success='Task reward added to your coins.';if(modal)announce(success);else taskRewardFeedback(success);});return;}
  if(action==='share'){if(requireAge('share')){shareCardUrl='';success='';openModal('share',action);}return;}
@@ -741,6 +744,8 @@ function renderAccountUi():void{
  const focus=(document.activeElement as HTMLElement|null)?.dataset.action;
  root.innerHTML=AccountContent(state(),{data:accountUser&&accountDashboard?.user.id===accountUser.id?accountDashboard:null,billing:billingStatus,loading:accountChecking||accountDashboardLoading,authenticated:!!accountUser,message:accountMessage||accountDashboardMessage,tab:accountTab,allScores:accountAllScores,billingMessage,billingChecking,billingBusy});
  syncAccountSections();
+ if(accountInitialAnchorPending&&accountDashboard&&!accountDashboardLoading&&!billingChecking){accountInitialAnchorPending=false;const anchor=location.hash;if(['#overview','#scores','#rankings','#collectibles','#membership','#account-settings'].includes(anchor))requestAnimationFrame(()=>document.querySelector(anchor)?.scrollIntoView());}
+ if(focus?.startsWith('avatar-frame:'))focusAction(focus);
  if(focus?.startsWith('ac-')||focus==='claim-login')focusAction(focus);
 }
 async function refreshAccountDashboard():Promise<void>{

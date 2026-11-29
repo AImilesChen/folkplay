@@ -1,3 +1,4 @@
+import {activeFrame} from '../member-perks.js';
 import {sessionUser} from './auth.js';
 import type {AuthEnv,Statement} from './auth.js';
 import {utcDay,validProgress} from '../model.js';
@@ -25,7 +26,7 @@ export async function handleAccountCenter(req:Request,env:AuthEnv):Promise<Respo
  let profile:RankingProfile|null=null;const ranks:AccountDashboard['ranks']={total:null,daily:null,weekly:null};let challenges:ChallengeHistory[]=[];
  if(env.RANKING_READY==='1'){
   const stored=await db.prepare('SELECT public_id,nickname,country,avatar,listed FROM ranking_profiles WHERE user_id=?').bind(user.id).first<RankingProfile&{public_id:string}>();
-  if(stored){profile={nickname:stored.nickname,country:stored.country,avatar:stored.avatar,listed:!!stored.listed};
+  if(stored){profile={nickname:stored.nickname,country:stored.country,avatar:stored.avatar,listed:!!stored.listed,frame:activeFrame(progress)};
    if(profile.listed)await Promise.all((['total','daily','weekly'] as RankingPeriod[]).map(async period=>{const {query,params}=rankingQuery(period,utcDay(Date.now()),'',Date.now());ranks[period]=await db.prepare(query+' SELECT * FROM ranked WHERE player=?').bind(...params,stored.public_id).first<RankingEntry>();}));
   }
   challenges=(await db.prepare("SELECT id,day,score,hits,throws,state,deadline FROM ranking_rounds WHERE user_id=? AND kind='daily' AND first_at IS NOT NULL ORDER BY day DESC LIMIT 20").bind(user.id).all!<ChallengeHistory>()).results;

@@ -98,3 +98,14 @@ test('podium displays real leading players, keeps shared ranks and labels vacant
  const html=RankingPodium([first,second],'a');assert.equal((html.match(/class="podium-card/g)||[]).length,3);assert.equal((html.match(/RANK #1/g)||[]).length,2);assert(!html.includes('RANK #2'));assert(html.includes('Open place'));assert(html.includes('Test &lt;Panda&gt;'));assert(html.includes('/assets/flags/cn.svg'));assert(html.includes('podium-you'));
  const empty=RankingPodium([]);assert.equal((empty.match(/No score yet/g)||[]).length,3);assert(!empty.includes('podium-score'));assert(!empty.includes('podium-you'));
 });
+
+
+test('ranked replay uses the saved layout and rejects stale or tampered layouts before spending a ring',async()=>{
+ const f=await fixture();await f.profile();await f.command({type:'refresh-booth'});const seed=f.state().boothSeed;
+ await f.command({type:'start',mode:'classic'});let seen;
+ for(const boothSeed of [undefined,999]){const denied=await f.raw({type:'throw',shot:'tampered',input:{x:0,power:.5,experience:2,catchRule:3,boothSeed}});assert.equal(denied.status,400);assert.equal(f.state().round.throws,0);}
+ const response=await handleAuth(request('/api/account/command',{command:{type:'throw',shot:'layout-check',input:{x:0,power:.5,experience:2,catchRule:3,boothSeed:seed,vendorMotion:{from:0,to:0}}},id:'layout-throw',revision:f.state().revision}),f.e,{replay:async(_assets,input)=>{seen=input.boothSeed;return miss;}});
+ assert.equal(response.status,200);assert.equal(seen,seed);assert.equal(f.state().round.pendingThrow.boothSeed,seed);
+ await f.command({type:'settle',shot:'layout-check',...miss});await f.command({type:'leave'});await f.command({type:'challenge-start'});
+ assert.equal(f.state().round.boothSeed,undefined);assert.equal((await f.raw({type:'refresh-booth'})).status,400);f.sql.close();
+});

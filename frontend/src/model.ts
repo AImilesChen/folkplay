@@ -1,3 +1,6 @@
+import {loyaltyStatus,validFrame} from './member-perks.js';
+import type {AvatarFrame} from './member-perks.js';
+import {validBoothSeed} from './game/booth-layout.js';
 import {shotSeed} from './game/shower-pattern.js';
 import {validExperience} from './game/play-space.js';
 import { RULES } from './rules.js';
@@ -14,16 +17,18 @@ export type Age='unknown'|'accepted'|'denied';
 export interface Settings { sound:boolean; volume:number; subtitles:boolean; quality:'auto'|'low'|'high'; reduceMotion:boolean }
 export interface Award {base:number;bonus:number;total:number;kind:'product'|'vendor'|'miss';streak:number;headCapped:boolean}
 export interface ChallengeMeta {day:string;firstAt:number;deadline:number}
-export interface Round { challenge?:ChallengeMeta; id:string; mode:Mode; createdAt:number; ringsLeft:number; throws:number; settledThrows?:number; hits:number; score:number; lastShot:string|null; pendingShot:string|null; pendingThrow?:PendingThrow|null; catches:string[]; status:'active'|'complete'|'expired'|'abandoned';physicsVersion?:PhysicsVersion;streak?:number;bestStreak?:number;vendorHits?:number;vendorScoredHits?:number;lastAward?:Award;cleared?:string[];finishedAt?:number;ringScale?:number;landedRings?:RingLanding[] }
-export interface Daily { day:string; loginClaimed:boolean; throws:number; rounds:number; missions:string[];shareStarted?:boolean;shareClaimed?:boolean;loginCoinsGranted?:number }
+export interface Round { boothSeed?:number; challenge?:ChallengeMeta; id:string; mode:Mode; createdAt:number; ringsLeft:number; throws:number; settledThrows?:number; hits:number; score:number; lastShot:string|null; pendingShot:string|null; pendingThrow?:PendingThrow|null; catches:string[]; status:'active'|'complete'|'expired'|'abandoned';physicsVersion?:PhysicsVersion;streak?:number;bestStreak?:number;vendorHits?:number;vendorScoredHits?:number;lastAward?:Award;cleared?:string[];finishedAt?:number;ringScale?:number;landedRings?:RingLanding[] }
+export interface Daily { day:string; loginClaimed:boolean; throws:number; rounds:number; missions:string[];shareStarted?:boolean;shareClaimed?:boolean;loginCoinsGranted?:number;freeRefreshesUsed?:number }
 export interface Receipt { id:string; fingerprint:string; kind:string; at:number }
 export interface SpecialBest {score:number;rings:number;elapsedMs:number}
-export interface Progress { version:1; revision:number; age:Age; coins:number; inventory:number; round:Round|null; collection:Record<string,number>; daily:Daily; settings:Settings; receipts:Receipt[];scoreBook?:ScoreBook;previewCreditGranted?:boolean;vipUntil?:number;specialBests?:Partial<Record<'clear'|'shower'|'magic',SpecialBest>> }
+export interface Progress { checkin?:{lastDay:string;days:number;bonusGranted:number};boothSeed?:number;avatarFrame?:AvatarFrame; version:1; revision:number; age:Age; coins:number; inventory:number; round:Round|null; collection:Record<string,number>; daily:Daily; settings:Settings; receipts:Receipt[];scoreBook?:ScoreBook;previewCreditGranted?:boolean;vipUntil?:number;specialBests?:Partial<Record<'clear'|'shower'|'magic',SpecialBest>> }
 export type Command =
  | {type:'preview-credit';initial?:boolean}
  | {type:'age'; value:'accepted'|'denied'}
  | {type:'exchange'; pack:'rings-20'|'rings-100'}
  | {type:'login'}
+ | {type:'refresh-booth';expectedCost?:number}
+ | {type:'avatar-frame';frame:AvatarFrame}
  | {type:'share-start'}
  | {type:'share-claim';confirmed:true}
  | {type:'mission'; mission:string}
@@ -64,10 +69,15 @@ export function validProgress(v:unknown):v is Progress {
  if(!Array.isArray(s.receipts)||s.receipts.length>100||!s.receipts.every(r=>r&&typeof r.id==='string'&&r.id.length<=120&&typeof r.fingerprint==='string'&&typeof r.kind==='string'&&integer(r.at)))return false;
  if(s.previewCreditGranted!==undefined&&typeof s.previewCreditGranted!=='boolean')return false;
  if(s.vipUntil!==undefined&&!integer(s.vipUntil))return false;
+ if(s.boothSeed!==undefined&&!validBoothSeed(s.boothSeed))return false;
+ if(s.avatarFrame!==undefined&&!validFrame(s.avatarFrame))return false;
+ if(s.daily.freeRefreshesUsed!==undefined&&(!integer(s.daily.freeRefreshesUsed)||s.daily.freeRefreshesUsed>RULES.refresh.vipFreePerUtcDay))return false;
+ if(s.checkin&&(!/^\d{4}-\d{2}-\d{2}$/.test(s.checkin.lastDay)||!integer(s.checkin.days)||s.checkin.days<1||s.checkin.days>7||![0,RULES.coins.weeklyExtraFree,RULES.coins.weeklyExtraVipProvisional].includes(s.checkin.bonusGranted)||(s.checkin.days<7&&s.checkin.bonusGranted!==0)))return false;
  if(s.scoreBook!==undefined&&!validScoreBook(s.scoreBook))return false;
  if(s.specialBests&&(!Object.entries(s.specialBests).every(([mode,b])=>isSpecial(mode)&&b&&integer(b.score)&&integer(b.rings)&&integer(b.elapsedMs))))return false;
  const r=s.round;if(r===null)return true;
  if(!r||typeof r!=='object')return false;
+ if(r.boothSeed!==undefined&&(!validBoothSeed(r.boothSeed)||r.mode!=='classic'||!!r.challenge))return false;
  if(r.challenge&&(r.mode!=='classic'||!/^\d{4}-\d{2}-\d{2}$/.test(r.challenge.day)||!integer(r.challenge.firstAt)||!integer(r.challenge.deadline)||(r.challenge.firstAt===0?r.challenge.deadline!==0:r.challenge.deadline!==r.challenge.firstAt+900000)))return false;
  if(r.settledThrows!==undefined&&(!integer(r.settledThrows)||r.settledThrows>r.throws||r.hits>r.settledThrows))return false;
  if(r.physicsVersion!==undefined&&!['rapier-0.21-v1','rapier-0.21-v3','rapier-0.21-v4','rapier-0.21-v5','rapier-0.21-v6','rapier-0.21-v7','rapier-0.21-v8','rapier-0.21-v9','rapier-0.21-v10','rapier-0.21-v11'].includes(r.physicsVersion))return false;
@@ -85,14 +95,14 @@ export function validProgress(v:unknown):v is Progress {
  if(r.pendingThrow&&(!Number.isFinite(r.pendingThrow.x)||Math.abs(r.pendingThrow.x)>1||!Number.isFinite(r.pendingThrow.power)||r.pendingThrow.power<0||r.pendingThrow.power>1||!integer(r.pendingThrow.step)||r.pendingThrow.step>2160||r.pendingThrow.shot!==r.pendingShot||!['rapier-0.21-v1','rapier-0.21-v3','rapier-0.21-v4','rapier-0.21-v5','rapier-0.21-v6','rapier-0.21-v7','rapier-0.21-v8','rapier-0.21-v9','rapier-0.21-v10','rapier-0.21-v11'].includes(r.pendingThrow.physicsVersion)))return false;
  return !!r&&typeof r.id==='string'&&['classic','clear','shower','magic'].includes(r.mode)&&integer(r.createdAt)&&integer(r.ringsLeft)&&integer(r.throws)&&integer(r.hits)&&r.hits<=r.throws&&integer(r.score)&&Array.isArray(r.catches)&&r.catches.every(id=>!!productById(id))&&(r.pendingShot===null||typeof r.pendingShot==='string')&&(r.lastShot===null||typeof r.lastShot==='string')&&['active','complete','expired','abandoned'].includes(r.status)&&(isClearing(r.mode)?r.ringsLeft===0:r.ringsLeft+r.throws===(r.mode==='shower'?SPECIAL_RULES.shower.rings:RULES.rings.classicPerRound));
 }
-export function applyCommand(previous:Progress,cmd:Command,id:string,time:number,allowPreviewCredit=false,dailyLoginCoins:number=RULES.coins.dailyLoginFree):Progress {
+export function applyCommand(previous:Progress,cmd:Command,id:string,time:number,allowPreviewCredit=false,dailyLoginCoins:number=RULES.coins.dailyLoginFree,perks:{member?:boolean;boothSeed?:number}={}):Progress {
  if(!id||id.length>120||!Number.isSafeInteger(time)||time<0)throw new DomainError('invalid','Invalid operation.');
  const fingerprint=JSON.stringify(cmd);const prior=previous.receipts.find(r=>r.id===id);
  if(prior){if(prior.fingerprint!==fingerprint)throw new DomainError('id-conflict','This request ID belongs to a different action.');return previous;}
  const s=structuredClone(previous);s.daily=dailyAt(s,time);s.scoreBook=scoreBookFor(s);
  if(cmd.type==='preview-credit'&&!allowPreviewCredit)throw new DomainError('preview-only','Test coins are only available in a local playtest.');
  if(cmd.type!=='age'&&cmd.type!=='settings'&&cmd.type!=='preview-credit'&&s.age!=='accepted')throw new DomainError('age','Confirm that you are 18 or older first.');
- if(isExpired(s.round,time)&&!['expire','settings','age','leave','preview-credit'].includes(cmd.type)&&!(s.round?.challenge&&cmd.type==='settle'))throw new DomainError('expired','This round has expired. Check its saved record first.');
+ if(isExpired(s.round,time)&&!['expire','settings','avatar-frame','age','leave','preview-credit'].includes(cmd.type)&&!(s.round?.challenge&&cmd.type==='settle'))throw new DomainError('expired','This round has expired. Check its saved record first.');
  switch(cmd.type){
  case 'preview-credit':if(cmd.initial&&s.previewCreditGranted)return previous;s.coins+=5000;s.previewCreditGranted=true;break;
  case 'age':s.age=cmd.value;break;
@@ -103,9 +113,26 @@ export function applyCommand(previous:Progress,cmd:Command,id:string,time:number
  }
  case 'login':{
   if(dailyLoginCoins!==RULES.coins.dailyLoginFree&&dailyLoginCoins!==RULES.coins.dailyLoginVipTotal)throw new DomainError('invalid','Invalid check-in entitlement.');
-  const granted=s.daily.loginCoinsGranted??(s.daily.loginClaimed?50:0),difference=dailyLoginCoins-granted;
-  if(difference<=0)throw new DomainError('claimed','Your login coins have already been claimed for this UTC day.');
-  s.daily.loginClaimed=true;s.daily.loginCoinsGranted=dailyLoginCoins;s.coins+=difference;break;
+  const loyalty=loyaltyStatus(s,time,perks.member===true),granted=s.daily.loginCoinsGranted??(s.daily.loginClaimed?50:0),difference=Math.max(0,dailyLoginCoins-granted);
+  if(!difference&&!loyalty.ready)throw new DomainError('claimed','Your login coins have already been claimed for this UTC day.');
+  if(!loyalty.same)s.checkin={lastDay:utcDay(time),days:loyalty.nextDays,bonusGranted:0};
+  const bonus=s.checkin!.days===7?Math.max(0,loyalty.bonus-s.checkin!.bonusGranted):0;
+  s.checkin!.bonusGranted+=bonus;s.daily.loginClaimed=true;s.daily.loginCoinsGranted=Math.max(granted,dailyLoginCoins);s.coins+=difference+bonus;break;
+ }
+ case 'avatar-frame':{
+  if(!validFrame(cmd.frame))throw new DomainError('invalid','Choose an available avatar frame.');
+  if(cmd.frame!=='none'&&!perks.member)throw new DomainError('plus-required','An active Plus membership is required for this frame.');
+  s.avatarFrame=cmd.frame;break;
+ }
+ case 'refresh-booth':{
+  if(s.round?.status==='active')throw new DomainError('round-active','Finish or end this round before refreshing. Daily challenges cannot be refreshed.');
+  const free=perks.member&&(s.daily.freeRefreshesUsed||0)<RULES.refresh.vipFreePerUtcDay;
+  if(cmd.expectedCost!==undefined&&cmd.expectedCost!==(free?0:RULES.refresh.coins))throw new DomainError('refresh-quote','Refresh availability changed. Check your membership and try again.');
+  if(!free&&s.coins<RULES.refresh.coins)throw new DomainError('coins-low','A booth refresh needs 10 coins.');
+  if(free)s.daily.freeRefreshesUsed=(s.daily.freeRefreshesUsed||0)+1;else s.coins-=RULES.refresh.coins;
+  let seed=perks.boothSeed;if(!validBoothSeed(seed)||seed===0){seed=2166136261;for(const c of id)seed=Math.imul(seed^c.charCodeAt(0),16777619)>>>0;seed=seed||1;}
+  if(seed===s.boothSeed)seed=(seed%4294967295)+1;
+  s.boothSeed=seed;break;
  }
  case 'share-start':s.daily.shareStarted=true;break;
  case 'share-claim':
@@ -131,7 +158,7 @@ export function applyCommand(previous:Progress,cmd:Command,id:string,time:number
   const n=cmd.mode==='classic'?RULES.rings.classicPerRound:cmd.mode==='shower'?SPECIAL_RULES.shower.rings:0;
   if(isSpecial(cmd.mode)){const price=SPECIAL_RULES[cmd.mode].coins;if(s.coins<price)throw new DomainError('coins-low',`This mode needs ${price} coins.`);s.coins-=price;}
   if(cmd.mode==='classic'){if(s.inventory<n)throw new DomainError('rings-low','Classic Toss needs 20 inventory rings.');s.inventory-=n;}
-  s.round={id,mode:cmd.mode,createdAt:time,ringsLeft:n,throws:0,hits:0,score:0,lastShot:null,pendingShot:null,catches:[],status:'active',physicsVersion:PHYSICS_VERSION,streak:0,bestStreak:0,vendorHits:0,vendorScoredHits:0,...(isSpecial(cmd.mode)?{cleared:[]}: {})};break;
+  s.round={id,mode:cmd.mode,createdAt:time,ringsLeft:n,throws:0,hits:0,score:0,lastShot:null,pendingShot:null,catches:[],status:'active',physicsVersion:PHYSICS_VERSION,...(cmd.mode==='classic'&&s.boothSeed?{boothSeed:s.boothSeed}:{}),streak:0,bestStreak:0,vendorHits:0,vendorScoredHits:0,...(isSpecial(cmd.mode)?{cleared:[]}: {})};break;
  }
  case 'challenge-start':{
   if(s.round?.status==='active'&&!cmd.replaceRound)throw new DomainError('active-round','Finish or end your current round first.');
@@ -147,7 +174,8 @@ export function applyCommand(previous:Progress,cmd:Command,id:string,time:number
   if(!cmd.shot||r.pendingShot||r.lastShot===cmd.shot)throw new DomainError('pending-shot','Only one unsettled ring is allowed.');
   const count=r.mode==='shower'?SPECIAL_RULES.shower.perThrow:1;
   if(!isClearing(r.mode)){if(r.ringsLeft<count)throw new DomainError('no-rings','No rings left in this round.');r.ringsLeft-=count;}
-  const input=r.challenge?{x:cmd.input?.x??0,power:cmd.input?.power??.5,experience:2 as const,catchRule:3 as const,vendorMotion:{from:0,to:0}}:cmd.input??{x:0,power:.5};if(!Number.isFinite(input.x)||Math.abs(input.x)>1||!Number.isFinite(input.power)||input.power<0||input.power>1)throw new DomainError('input','Invalid throw input.');
+  const input=r.challenge?{x:cmd.input?.x??0,power:cmd.input?.power??.5,experience:2 as const,catchRule:3 as const,vendorMotion:{from:0,to:0}}:{...(cmd.input??{x:0,power:.5})};if(!Number.isFinite(input.x)||Math.abs(input.x)>1||!Number.isFinite(input.power)||input.power<0||input.power>1)throw new DomainError('input','Invalid throw input.');
+  if(r.boothSeed)input.boothSeed=r.boothSeed;else delete input.boothSeed;
   if(!validExperience(input))throw new DomainError('input','Invalid saved motion.');
   if(input.showerPattern!==undefined&&(r.mode!=='shower'||![2,3].includes(input.showerPattern)))throw new DomainError('input','Invalid shower pattern.');
   if(input.ringScale!==undefined&&(r.mode!=='magic'||!Number.isFinite(input.ringScale)||input.ringScale<SPECIAL_RULES.magic.minScale||input.ringScale>SPECIAL_RULES.magic.maxScale))throw new DomainError('input','Invalid ring size.');
