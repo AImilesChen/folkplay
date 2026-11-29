@@ -10,7 +10,7 @@ export function validScoreBook(b:ScoreBook):boolean {
  return !!b&&!!b.totals&&SCORE_MODES.every(mode=>integer(b.totals[mode]))&&Array.isArray(b.history)&&b.history.length<=50&&new Set(b.history.map(r=>r?.id)).size===b.history.length&&b.history.every(r=>r&&typeof r.id==='string'&&SCORE_MODES.includes(r.mode)&&integer(r.score)&&integer(r.throws)&&integer(r.hits)&&r.hits<=r.throws&&integer(r.items)&&['complete','abandoned','expired'].includes(r.status)&&integer(r.finishedAt));
 }
 export function archiveRound(book:ScoreBook,r:Round,status:RoundSummary['status'],time:number):void {
- if(book.history.some(row=>row.id===r.id))return;
+ if(r.challenge||book.history.some(row=>row.id===r.id))return;
  book.history=[{id:r.id,mode:r.mode,score:r.score,throws:settledCount(r),hits:r.hits,items:r.catches.length,status,finishedAt:r.finishedAt??time},...book.history].slice(0,50);
 }
 // Existing saves can recover the confirmed score of their surviving round only.
@@ -18,7 +18,7 @@ export function archiveRound(book:ScoreBook,r:Round,status:RoundSummary['status'
 export function scoreBookFor(s:Progress):ScoreBook {
  if(s.scoreBook)return s.scoreBook;
  const book=emptyScoreBook(),r=s.round;
- if(r&&SCORE_MODES.includes(r.mode)){
+ if(r&&!r.challenge&&SCORE_MODES.includes(r.mode)){
   book.totals[r.mode]=r.score;
   if(r.status!=='active')archiveRound(book,r,r.status,r.finishedAt??r.createdAt);
  }

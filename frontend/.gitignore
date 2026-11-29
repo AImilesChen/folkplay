@@ -8,3 +8,7 @@ evidence/
 .env*
 .dev.vars*
 *.log
+
+worker/generated/
+
+public/assets/flags/

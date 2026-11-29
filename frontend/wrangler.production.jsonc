@@ -21,7 +21,8 @@
       "/share/*",
       "/api/auth/*",
       "/api/account/*",
-      "/api/billing/*"
+      "/api/billing/*",
+      "/api/leaderboards*"
     ],
     "directory": "./dist-production",
     "not_found_handling": "404-page",
@@ -41,6 +42,13 @@
   ],
   "vars": {
     "BILLING_READY": "1",
-    "STRIPE_MODE": "disabled"
+    "STRIPE_MODE": "disabled",
+    "RANKING_READY": "1"
+  },
+  "limits": {
+    "cpu_ms": 3000
+  },
+  "alias": {
+    "@dimforge/rapier3d-compat": "./worker/generated/rapier-worker.mjs"
   }
 }

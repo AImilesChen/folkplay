@@ -27,7 +27,7 @@ export class ThreeRapierEngine implements GameEngine {
  readonly available=true;
  private catchListener:(event:CatchConfirmation)=>void=()=>{};private lastInstant=false;
  onCatch(listener:(event:CatchConfirmation)=>void){this.catchListener=listener;return ()=>{this.catchListener=()=>{};};}
- captureInput(input:ThrowInput):ThrowInput{return this.version==='rapier-0.21-v11'?{...input,experience:2,catchRule:3,...(this.actor instanceof SpriteVendorActor?{vendorMotion:this.settings.reduceMotion?{from:0,to:0}:this.actor.motionInput}:{})}:input;}
+ captureInput(input:ThrowInput):ThrowInput{return this.version==='rapier-0.21-v11'?{...input,experience:2,catchRule:3,...(this.actor instanceof SpriteVendorActor?{vendorMotion:this.round?.challenge||this.settings.reduceMotion?{from:0,to:0}:this.actor.motionInput}:{})}:input;}
  captureFrame():HTMLCanvasElement{
   if(!this.renderer||!this.version||this.loading||this.lost||this.disposed)throw new Error('Wait for the game to finish loading, then retry.');
   // Copy immediately after drawing; no persistent WebGL drawing buffer is needed.
@@ -184,7 +184,8 @@ this.lastInstant=false;this.dismissFeedback();this.held!.visible=false;this.ring
   if(this.effect&&!this.paused){const t=(now-this.effect.at)/1000;if(t>1.1)this.dismissFeedback();else{const o=new T.Object3D();for(let i=0;i<72;i++){const a=i*2.39996,s=.45+(i%7)*.11;o.position.copy(this.effect.position).add(new T.Vector3(Math.cos(a)*t*s,t*1.1-.7*t*t,Math.sin(a)*t*s));o.scale.setScalar(Math.max(0,1-t));o.rotation.set(t*3+i,t*2,0);o.updateMatrix();this.particles?.setMatrixAt(i,o.matrix);}if(this.particles)this.particles.instanceMatrix.needsUpdate=true;if(!this.active&&this.effect.id){const g=this.productGroups.get(this.effect.id);if(g)g.position.y=g.userData.baseY+Math.sin(Math.min(t,1)*Math.PI)*.025;}}}
   if(this.actor instanceof SpriteVendorActor){
    if(flight?.input.experience===2&&flight.input.vendorMotion)this.actor.follow(vendorOffset(flight.input,flight.sim.steps),delta,vendorDepth(flight.input,flight.sim.steps));
-   this.actor.update(delta,!!flight&&flight.input.experience!==2,this.settings.reduceMotion,this.paused,!!flight);
+   if(this.round?.challenge)this.actor.follow(0,0,0);
+   this.actor.update(delta,!!flight&&flight.input.experience!==2,this.settings.reduceMotion,this.paused,!!flight||!!this.round?.challenge);
    this.crown.position.x=this.actor.offsetX;this.crown.position.z=this.actor.offsetZ;this.host!.dataset.vendorActivity=this.actor.activity;this.host!.dataset.vendorOffsetX=this.actor.offsetX.toFixed(3);this.host!.dataset.vendorOffsetZ=this.actor.offsetZ.toFixed(3);
   }else this.actor?.update(Math.min(rawDelta,1),false,this.settings.reduceMotion,this.paused);
   this.renderer?.render(this.scene,this.camera);this.renderTimes.push(performance.now()-start);if(this.renderTimes.length>120)this.renderTimes.shift();

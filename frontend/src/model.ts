@@ -13,7 +13,8 @@ export type Mode='classic'|'clear'|'shower'|'magic';
 export type Age='unknown'|'accepted'|'denied';
 export interface Settings { sound:boolean; volume:number; subtitles:boolean; quality:'auto'|'low'|'high'; reduceMotion:boolean }
 export interface Award {base:number;bonus:number;total:number;kind:'product'|'vendor'|'miss';streak:number;headCapped:boolean}
-export interface Round { id:string; mode:Mode; createdAt:number; ringsLeft:number; throws:number; settledThrows?:number; hits:number; score:number; lastShot:string|null; pendingShot:string|null; pendingThrow?:PendingThrow|null; catches:string[]; status:'active'|'complete'|'expired'|'abandoned';physicsVersion?:PhysicsVersion;streak?:number;bestStreak?:number;vendorHits?:number;vendorScoredHits?:number;lastAward?:Award;cleared?:string[];finishedAt?:number;ringScale?:number;landedRings?:RingLanding[] }
+export interface ChallengeMeta {day:string;firstAt:number;deadline:number}
+export interface Round { challenge?:ChallengeMeta; id:string; mode:Mode; createdAt:number; ringsLeft:number; throws:number; settledThrows?:number; hits:number; score:number; lastShot:string|null; pendingShot:string|null; pendingThrow?:PendingThrow|null; catches:string[]; status:'active'|'complete'|'expired'|'abandoned';physicsVersion?:PhysicsVersion;streak?:number;bestStreak?:number;vendorHits?:number;vendorScoredHits?:number;lastAward?:Award;cleared?:string[];finishedAt?:number;ringScale?:number;landedRings?:RingLanding[] }
 export interface Daily { day:string; loginClaimed:boolean; throws:number; rounds:number; missions:string[];shareStarted?:boolean;shareClaimed?:boolean;loginCoinsGranted?:number }
 export interface Receipt { id:string; fingerprint:string; kind:string; at:number }
 export interface SpecialBest {score:number;rings:number;elapsedMs:number}
@@ -27,6 +28,7 @@ export type Command =
  | {type:'share-claim';confirmed:true}
  | {type:'mission'; mission:string}
  | {type:'start'; mode:Mode;pack?:'rings-20'|'rings-100';replaceRound?:boolean}
+ | {type:'challenge-start';replaceRound?:boolean}
  | {type:'leave';discardPending?:boolean}
  | {type:'settings'; value:Settings}
  | {type:'throw'; shot:string; input?:LaunchInput}
@@ -40,7 +42,7 @@ export function newProgress(time=Date.now(),reduceMotion=false):Progress {
  return {version:1,revision:0,age:'unknown',coins:RULES.coins.newPlayer,inventory:0,round:null,collection:{},scoreBook:emptyScoreBook(),daily:newDaily(time),settings:{sound:true,volume:70,subtitles:true,quality:'auto',reduceMotion},receipts:[]};
 }
 export function dailyAt(state:Progress,time:number):Daily {return state.daily.day===utcDay(time)?state.daily:newDaily(time);}
-export function isExpired(round:Round|null,time:number):boolean {return !!round&&round.status==='active'&&time-round.createdAt>=RULES.round.restoreHours*3600000;}
+export function isExpired(round:Round|null,time:number):boolean {return !!round&&round.status==='active'&&(round.challenge?(round.challenge.firstAt>0?time>=round.challenge.deadline:round.challenge.day!==utcDay(time)):time-round.createdAt>=RULES.round.restoreHours*3600000);}
 function integer(n:unknown):n is number {return typeof n==='number'&&Number.isSafeInteger(n)&&n>=0;}
 function validLanding(v:RingLanding):boolean{
  if(!v||!v.position||!v.rotation)return false;
@@ -66,6 +68,7 @@ export function validProgress(v:unknown):v is Progress {
  if(s.specialBests&&(!Object.entries(s.specialBests).every(([mode,b])=>isSpecial(mode)&&b&&integer(b.score)&&integer(b.rings)&&integer(b.elapsedMs))))return false;
  const r=s.round;if(r===null)return true;
  if(!r||typeof r!=='object')return false;
+ if(r.challenge&&(r.mode!=='classic'||!/^\d{4}-\d{2}-\d{2}$/.test(r.challenge.day)||!integer(r.challenge.firstAt)||!integer(r.challenge.deadline)||(r.challenge.firstAt===0?r.challenge.deadline!==0:r.challenge.deadline!==r.challenge.firstAt+900000)))return false;
  if(r.settledThrows!==undefined&&(!integer(r.settledThrows)||r.settledThrows>r.throws||r.hits>r.settledThrows))return false;
  if(r.physicsVersion!==undefined&&!['rapier-0.21-v1','rapier-0.21-v3','rapier-0.21-v4','rapier-0.21-v5','rapier-0.21-v6','rapier-0.21-v7','rapier-0.21-v8','rapier-0.21-v9','rapier-0.21-v10','rapier-0.21-v11'].includes(r.physicsVersion))return false;
  for(const key of ['streak','bestStreak','vendorHits','vendorScoredHits'] as const)if(r[key]!==undefined&&!integer(r[key]))return false;
@@ -89,7 +92,7 @@ export function applyCommand(previous:Progress,cmd:Command,id:string,time:number
  const s=structuredClone(previous);s.daily=dailyAt(s,time);s.scoreBook=scoreBookFor(s);
  if(cmd.type==='preview-credit'&&!allowPreviewCredit)throw new DomainError('preview-only','Test coins are only available in a local playtest.');
  if(cmd.type!=='age'&&cmd.type!=='settings'&&cmd.type!=='preview-credit'&&s.age!=='accepted')throw new DomainError('age','Confirm that you are 18 or older first.');
- if(isExpired(s.round,time)&&!['expire','settings','age','leave','preview-credit'].includes(cmd.type))throw new DomainError('expired','This round has expired. Check its saved record first.');
+ if(isExpired(s.round,time)&&!['expire','settings','age','leave','preview-credit'].includes(cmd.type)&&!(s.round?.challenge&&cmd.type==='settle'))throw new DomainError('expired','This round has expired. Check its saved record first.');
  switch(cmd.type){
  case 'preview-credit':if(cmd.initial&&s.previewCreditGranted)return previous;s.coins+=5000;s.previewCreditGranted=true;break;
  case 'age':s.age=cmd.value;break;
@@ -130,6 +133,12 @@ export function applyCommand(previous:Progress,cmd:Command,id:string,time:number
   if(cmd.mode==='classic'){if(s.inventory<n)throw new DomainError('rings-low','Classic Toss needs 20 inventory rings.');s.inventory-=n;}
   s.round={id,mode:cmd.mode,createdAt:time,ringsLeft:n,throws:0,hits:0,score:0,lastShot:null,pendingShot:null,catches:[],status:'active',physicsVersion:PHYSICS_VERSION,streak:0,bestStreak:0,vendorHits:0,vendorScoredHits:0,...(isSpecial(cmd.mode)?{cleared:[]}: {})};break;
  }
+ case 'challenge-start':{
+  if(s.round?.status==='active'&&!cmd.replaceRound)throw new DomainError('active-round','Finish or end your current round first.');
+  if(s.round?.pendingShot)throw new DomainError('pending-shot','Let the current ring settle first.');
+  if(s.round)archiveRound(s.scoreBook,s.round,s.round.status==='active'?'abandoned':s.round.status,time);
+  s.round={id,mode:'classic',createdAt:time,ringsLeft:20,throws:0,hits:0,score:0,lastShot:null,pendingShot:null,catches:[],status:'active',physicsVersion:PHYSICS_VERSION,streak:0,bestStreak:0,vendorHits:0,vendorScoredHits:0,challenge:{day:utcDay(time),firstAt:0,deadline:0}};break;
+ }
  case 'leave':if(s.round?.status==='active'){if(s.round.pendingShot&&!cmd.discardPending)throw new DomainError('pending-shot','Wait for the current throw to be confirmed.');s.round.settledThrows=settledCount(s.round);s.round.pendingShot=null;s.round.pendingThrow=null;s.round.status='abandoned';s.round.finishedAt=time;archiveRound(s.scoreBook,s.round,'abandoned',time);}break;
  case 'expire':if(!isExpired(s.round,time))throw new DomainError('not-expired','This round can still be resumed.');s.round!.settledThrows=settledCount(s.round!);s.round!.pendingShot=null;s.round!.pendingThrow=null;s.round!.status='expired';s.round!.finishedAt=time;archiveRound(s.scoreBook,s.round!,'expired',time);break;
  case 'settings':if(!validSettings(cmd.value))throw new DomainError('invalid','Invalid settings.');s.settings=structuredClone(cmd.value);break;
@@ -138,12 +147,13 @@ export function applyCommand(previous:Progress,cmd:Command,id:string,time:number
   if(!cmd.shot||r.pendingShot||r.lastShot===cmd.shot)throw new DomainError('pending-shot','Only one unsettled ring is allowed.');
   const count=r.mode==='shower'?SPECIAL_RULES.shower.perThrow:1;
   if(!isClearing(r.mode)){if(r.ringsLeft<count)throw new DomainError('no-rings','No rings left in this round.');r.ringsLeft-=count;}
-  const input=cmd.input??{x:0,power:.5};if(!Number.isFinite(input.x)||Math.abs(input.x)>1||!Number.isFinite(input.power)||input.power<0||input.power>1)throw new DomainError('input','Invalid throw input.');
+  const input=r.challenge?{x:cmd.input?.x??0,power:cmd.input?.power??.5,experience:2 as const,catchRule:3 as const,vendorMotion:{from:0,to:0}}:cmd.input??{x:0,power:.5};if(!Number.isFinite(input.x)||Math.abs(input.x)>1||!Number.isFinite(input.power)||input.power<0||input.power>1)throw new DomainError('input','Invalid throw input.');
   if(!validExperience(input))throw new DomainError('input','Invalid saved motion.');
   if(input.showerPattern!==undefined&&(r.mode!=='shower'||![2,3].includes(input.showerPattern)))throw new DomainError('input','Invalid shower pattern.');
   if(input.ringScale!==undefined&&(r.mode!=='magic'||!Number.isFinite(input.ringScale)||input.ringScale<SPECIAL_RULES.magic.minScale||input.ringScale>SPECIAL_RULES.magic.maxScale))throw new DomainError('input','Invalid ring size.');
   if(r.mode==='magic')r.ringScale=input.ringScale??1;
-  r.throws+=count;r.pendingShot=cmd.shot;r.pendingThrow={...input,...(r.mode==='shower'?{showerPattern:3 as const,scatterSeed:shotSeed(cmd.shot),catchRule:3 as const}:{}),shot:cmd.shot,step:0,physicsVersion:r.physicsVersion??'rapier-0.21-v1'};if(r.mode==='classic')s.daily.throws++;break;
+  if(r.challenge&&r.challenge.firstAt===0){r.challenge.firstAt=time;r.challenge.deadline=time+900000;}
+  r.throws+=count;r.pendingShot=cmd.shot;r.pendingThrow={...input,...(r.mode==='shower'?{showerPattern:3 as const,scatterSeed:shotSeed(cmd.shot),catchRule:3 as const}:{}),shot:cmd.shot,step:0,physicsVersion:r.physicsVersion??'rapier-0.21-v1'};if(r.mode==='classic'&&!r.challenge)s.daily.throws++;break;
  }
  case 'checkpoint':{const r=s.round;if(!r||!r.pendingThrow||r.pendingShot!==cmd.shot||!integer(cmd.step)||cmd.step<r.pendingThrow.step||cmd.step>2160)throw new DomainError('checkpoint','Invalid original-throw checkpoint.');r.pendingThrow.step=cmd.step;break;}
  case 'settle':{
@@ -194,13 +204,14 @@ export function applyCommand(previous:Progress,cmd:Command,id:string,time:number
   const hit=!!cmd.product||head;const capped=head&&(r.vendorScoredHits??0)>=RULES.scoreProvisional.vendorScoredHitsPerRoundMax;
   let base=capped?0:cmd.points;
   r.streak=hit?(r.streak??0)+1:0;r.bestStreak=Math.max(r.bestStreak??0,r.streak);
-  const bonus=modern&&r.mode==='classic'&&hit&&!capped?RULES.scoreProvisional.classicStreakBonuses[Math.min(4,r.streak-1)]??0:0;
+  const bonus=modern&&r.mode==='classic'&&!r.challenge&&hit&&!capped?RULES.scoreProvisional.classicStreakBonuses[Math.min(4,r.streak-1)]??0:0;
   r.lastAward={base,bonus,total:base+bonus,kind:head?'vendor':cmd.product?'product':'miss',streak:r.streak,headCapped:capped};
-  r.settledThrows=settledCount(r)+1;r.pendingShot=null;r.pendingThrow=null;r.lastShot=cmd.shot;r.score+=r.lastAward.total;s.scoreBook.totals[r.mode]+=r.lastAward.total;
+  r.settledThrows=settledCount(r)+1;r.pendingShot=null;r.pendingThrow=null;r.lastShot=cmd.shot;r.score+=r.lastAward.total;if(!r.challenge)s.scoreBook.totals[r.mode]+=r.lastAward.total;
   if(hit)r.hits++;
   if(head){r.vendorHits=(r.vendorHits??0)+1;if(!capped)r.vendorScoredHits=(r.vendorScoredHits??0)+1;}
   if(cmd.product){if(!r.catches.includes(cmd.product))r.catches.push(cmd.product);if(r.mode==='classic')s.collection[cmd.product]??=time;}
-  if(r.ringsLeft===0){r.status='complete';r.finishedAt=time;if(r.mode==='classic')s.daily.rounds++;archiveRound(s.scoreBook,r,'complete',time);}
+  if(r.challenge&&time>=r.challenge.deadline&&r.ringsLeft>0){r.status='expired';r.finishedAt=time;}
+  if(r.ringsLeft===0){r.status='complete';r.finishedAt=time;if(r.mode==='classic'&&!r.challenge)s.daily.rounds++;archiveRound(s.scoreBook,r,'complete',time);}
   break;
  }
  }

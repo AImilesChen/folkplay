@@ -7,9 +7,12 @@ import {RULES} from '../rules.js';
 import {loginReturnPath,validLoginFlow} from '../auth-navigation.js';
 import type {AuthResult} from '../auth-navigation.js';
 import {authPopup} from './auth-popup.js';
+import {authoritativeCommand,settleDailyBeforeLeaving,rankingChange} from './ranking-store.js';
+import type {Replay} from './ranking-store.js';
+import type {ReplayAssets} from './ranking-physics.js';
 
 export interface Statement {bind(...values:unknown[]):Statement;first<T=Record<string,unknown>>():Promise<T|null>;all?<T=Record<string,unknown>>():Promise<{results:T[]}>;run():Promise<{meta:{changes:number}}>}
-export interface AuthEnv {AUTH_DB?:{prepare(sql:string):Statement;batch?(statements:Statement[]):Promise<unknown[]>};GOOGLE_CLIENT_ID?:string;GOOGLE_CLIENT_SECRET?:string;BILLING_READY?:string}
+export interface AuthEnv {AUTH_DB?:{prepare(sql:string):Statement;batch?(statements:Statement[]):Promise<unknown[]>};GOOGLE_CLIENT_ID?:string;GOOGLE_CLIENT_SECRET?:string;BILLING_READY?:string;RANKING_READY?:string;ASSETS?:ReplayAssets}
 interface User {id:string;email:string;name:string;progress:string|null;revision:number}
 export async function sessionUser(req:Request,env:AuthEnv):Promise<User|null>{
  const raw=cookie(req,cookieName(new URL(req.url),'session'));if(!env.AUTH_DB||!/^[a-f0-9]{64}$/.test(raw))return null;
@@ -40,7 +43,7 @@ async function body(req:Request):Promise<Record<string,unknown>>{
  const parsed=JSON.parse(new TextDecoder().decode(bytes));if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw new DomainError('invalid','Invalid request.');return parsed;
 }
 const publicUser=(u:User)=>({id:u.id,email:u.email,name:u.name});
-export async function handleAuth(req:Request,env:AuthEnv,deps:{fetch?:typeof fetch;verify?:typeof verifyGoogle}={}):Promise<Response|null>{
+export async function handleAuth(req:Request,env:AuthEnv,deps:{fetch?:typeof fetch;verify?:typeof verifyGoogle;replay?:Replay}={}):Promise<Response|null>{
  const url=new URL(req.url),path=url.pathname,now=Date.now();
  if(!path.startsWith('/api/auth/')&&!path.startsWith('/api/account/'))return null;
  if(url.hostname==='folkplay.org'&&url.protocol!=='https:'){url.protocol='https:';return new Response(null,{status:308,headers:{...privateHeaders,Location:url.href}});}
@@ -113,29 +116,34 @@ export async function handleAuth(req:Request,env:AuthEnv,deps:{fetch?:typeof fet
    // Imported guest resources are promotional, never purchase records or VIP rights.
    delete progress.daily.loginCoinsGranted;
    delete progress.vipUntil;
+   if(progress.round){delete progress.round.challenge;if(progress.round.pendingThrow)delete progress.round.pendingThrow.authoritative;}
    await db.prepare('UPDATE account_users SET progress=?,revision=?,updated=? WHERE id=? AND progress IS NULL').bind(JSON.stringify(progress),progress.revision,now,user.id).run();
    const stored=await db.prepare('SELECT progress FROM account_users WHERE id=?').bind(user.id).first<{progress:string}>();return reply({progress:JSON.parse(stored!.progress),imported:true});
   }
   if(path==='/api/account/command'&&req.method==='POST'){
    const input=await body(req),cmd=input.command as Command,id=input.id;
    if(!cmd||typeof cmd!=='object'||typeof id!=='string'||!/^[\w:-]{1,120}$/.test(id)||!Number.isSafeInteger(input.revision))return reply({code:'invalid',error:'Invalid game action.'},400);
-   const allowed=['age','exchange','login','share-start','share-claim','mission','start','leave','settings','throw','checkpoint','settle','expire'];
+   const allowed=['age','exchange','login','share-start','share-claim','mission','start','challenge-start','leave','settings','throw','checkpoint','settle','expire'];
    if(!allowed.includes(cmd.type))return reply({code:'invalid',error:'Unknown game action.'},400);
    const current=user.progress?JSON.parse(user.progress) as Progress:newProgress(now);
    if(!validProgress(current))return reply({code:'corrupt',error:'The cloud record needs recovery. No changes were made.'},409);
    if(current.receipts.some(r=>r.id===id)){applyCommand(current,cmd,id,now);return reply({progress:current});}
    if(input.revision!==current.revision)return reply({code:'conflict',error:'Progress changed on another device. The latest cloud record has been loaded.',progress:current},409);
    const vip=cmd.type==='login'?(await membership(env,user.id,now)).active:false;
-   const next=applyCommand(current,cmd,id,now,false,vip?RULES.coins.dailyLoginVipTotal:RULES.coins.dailyLoginFree);if(!validProgress(next)||JSON.stringify(next).length>400000)return reply({code:'invalid',error:'The game action could not be saved.'},400);
+   const base=await settleDailyBeforeLeaving(env,user.id,current,cmd,now),trusted=await authoritativeCommand(env,user.id,base,cmd);
+   const next=applyCommand(base,trusted,id,now,false,vip?RULES.coins.dailyLoginVipTotal:RULES.coins.dailyLoginFree);
+   const receipt=next.receipts.find(r=>r.id===id);if(receipt)receipt.fingerprint=JSON.stringify(cmd);
+   const ranking=await rankingChange(env,user.id,current,next,cmd,now,deps.replay);
+   if(!validProgress(next)||JSON.stringify(next).length>400000)return reply({code:'invalid',error:'The game action could not be saved.'},400);
    const save=db.prepare('UPDATE account_users SET progress=?,revision=?,updated=? WHERE id=? AND revision=?').bind(JSON.stringify(next),next.revision,now,user.id,current.revision);
    let saved:{meta:{changes:number}};
+   const writes=[...ranking];
    if(env.BILLING_READY==='1'&&db.batch&&next.coins<current.coins){
     const paid=(await db.prepare('SELECT COALESCE(SUM(remaining),0) coins FROM billing_grants WHERE user_id=?').bind(user.id).first<{coins:number}>())?.coins||0;
     const spend=Math.max(0,current.coins-next.coins-Math.max(0,current.coins-paid));
-    const result=await db.batch([
-     db.prepare('WITH allocation AS MATERIALIZED (SELECT order_id,remaining,COALESCE(SUM(remaining) OVER (ORDER BY created,order_id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING),0) prior FROM billing_grants WHERE user_id=?) UPDATE billing_grants SET remaining=(SELECT MAX(0,a.remaining-MAX(0,?-a.prior)) FROM allocation a WHERE a.order_id=billing_grants.order_id) WHERE user_id=? AND EXISTS(SELECT 1 FROM account_users WHERE id=? AND revision=?)').bind(user.id,spend,user.id,user.id,current.revision),save
-    ]);saved=result[1] as {meta:{changes:number}};
-   }else saved=await save.run();
+    writes.push(db.prepare('WITH allocation AS MATERIALIZED (SELECT order_id,remaining,COALESCE(SUM(remaining) OVER (ORDER BY created,order_id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING),0) prior FROM billing_grants WHERE user_id=?) UPDATE billing_grants SET remaining=(SELECT MAX(0,a.remaining-MAX(0,?-a.prior)) FROM allocation a WHERE a.order_id=billing_grants.order_id) WHERE user_id=? AND EXISTS(SELECT 1 FROM account_users WHERE id=? AND revision=?)').bind(user.id,spend,user.id,user.id,current.revision));
+   }
+   if(writes.length&&db.batch){const result=await db.batch([...writes,save]);saved=result[result.length-1] as {meta:{changes:number}};}else saved=await save.run();
    if(!saved.meta.changes){const latest=await db.prepare('SELECT progress FROM account_users WHERE id=?').bind(user.id).first<{progress:string}>();return reply({code:'conflict',error:'Progress changed on another device. Please retry after reviewing it.',progress:JSON.parse(latest!.progress)},409);}
    return reply({progress:next});
   }

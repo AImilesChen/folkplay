@@ -7,7 +7,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "prebuild": "node scripts/sync-inputs.mjs && node scripts/prepare-lineup-assets.mjs",
+    "prebuild": "node scripts/sync-inputs.mjs && node scripts/prepare-lineup-assets.mjs && node scripts/prepare-ranking-runtime.mjs",
     "check": "tsc --noEmit",
     "build": "tsc && node scripts/build.mjs",
     "test": "tsc && node --test tests/*.test.mjs",
@@ -21,6 +21,7 @@
   "devDependencies": {
     "@types/three": "0.187.0",
     "esbuild": "0.28.2",
+    "flag-icons": "7.6.0",
     "typescript": "5.9.3",
     "wrangler": "^4.169.0"
   },

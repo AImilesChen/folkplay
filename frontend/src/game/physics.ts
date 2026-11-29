@@ -6,6 +6,7 @@ export {initPhysics,decodeMeshes} from './physics-v1.js';
 import {launchVelocity,launchPosition} from './launch.js';
 export {launchVelocity,launchPosition} from './launch.js';
 import {sectionIsCaught,seatIsCaught} from './catch-section.js';
+export interface ReplayTemplate {bytes:Uint8Array;body:number;vendor:number|null;vendorBase?:TargetSpec}
 export function ringIsAround(position:Vec3,rotation:{x:number;y:number;z:number;w:number},velocity:Vec3,spin:Vec3,target:TargetSpec,scale=1):boolean {
  const upY=1-2*(rotation.x*rotation.x+rotation.z*rotation.z),minY=target.catchMinY??target.top+.006,maxY=target.catchMaxY??target.top+.047;
  return Math.abs(upY)>(target.kind==='vendor'?.70:.94)&&Math.hypot(velocity.x,velocity.y,velocity.z)<.045&&Math.hypot(spin.x,spin.y,spin.z)<.22&&position.y>=minY&&position.y<=maxY&&Math.hypot(position.x-(target.catchX??target.x),position.z-(target.catchZ??target.z))+target.radius<=RING.inner*scale;
@@ -23,9 +24,20 @@ export class TossSimulation {
  readonly world:RAPIER.World;readonly body:RAPIER.RigidBody;steps=0;
  private stable=new Map<string,number>();private settledFor=0;private result:PhysicalResult|null=null;
  private vendorBody:RAPIER.RigidBody|null=null;private vendorBase:TargetSpec|undefined;
- constructor(readonly targets:TargetSpec[],meshes:Map<string,MeshData>,input:LaunchInput,drop?:{position:Vec3;velocity?:Vec3;tilt?:number;spin?:Vec3},private options:{world?:RAPIER.World;scale?:number;multiHit?:boolean;environmentTargets?:TargetSpec[]}={}){
+ constructor(readonly targets:TargetSpec[],meshes:Map<string,MeshData>,input:LaunchInput,drop?:{position:Vec3;velocity?:Vec3;tilt?:number;spin?:Vec3},private options:{world?:RAPIER.World;scale?:number;multiHit?:boolean;environmentTargets?:TargetSpec[];restore?:ReplayTemplate}={}){
   this.input=input;this.meshes=meshes;
-  this.world=options.world??new RAPIER.World({x:0,y:-9.81,z:0});this.world.timestep=DT;
+  this.world=options.restore?RAPIER.World.restoreSnapshot(options.restore.bytes):options.world??new RAPIER.World({x:0,y:-9.81,z:0});this.world.timestep=DT;
+  if(options.restore){
+   this.body=this.world.getRigidBody(options.restore.body);
+   this.body.setLinvel(launchVelocity(input),true);
+   if(options.restore.vendor!==null&&options.restore.vendorBase){
+    this.vendorBody=this.world.getRigidBody(options.restore.vendor);this.vendorBase={...options.restore.vendorBase};
+    const t=targets.find(t=>t.kind==='vendor')!,x=this.vendorBase.x+vendorOffset(input,0),z=this.vendorBase.z+vendorDepth(input,0);
+    this.vendorBody.setTranslation({x,y:this.vendorBase.top,z},true);this.vendorBody.setNextKinematicTranslation({x,y:this.vendorBase.top,z});
+    t.x=x;t.z=z;t.catchX=(this.vendorBase.catchX??this.vendorBase.x)+x-this.vendorBase.x;t.catchZ=(this.vendorBase.catchZ??this.vendorBase.z)+z-this.vendorBase.z;
+   }
+   return;
+  }
   if(!options.world){
   this.world.createCollider(RAPIER.ColliderDesc.cuboid(4,.05,4).setTranslation(0,-.05,0).setFriction(.72).setRestitution(.02));
   const activeIds=new Set(targets.map(t=>t.id));
@@ -71,6 +83,7 @@ export class TossSimulation {
  }
  private finish(t:TargetSpec|null,reason:PhysicalResult['reason'],seconds:number):PhysicalResult {return this.result={product:t&&t.kind!=='vendor'?(t.productId??t.id):null,...(t?.productId?{instance:t.id}:{}),points:t?.points??0,...(t?.kind==='vendor'?{target:'vendor-head' as const}:{}),reason,steps:this.steps,position:{...this.body.translation()},rotation:{...this.body.rotation()},stableSeconds:seconds};}
  replay(steps:number):PhysicalResult|null {let result:PhysicalResult|null=null;while(this.steps<steps&&!result)result=this.step();return result;}
+ template():ReplayTemplate{if(this.steps!==0)throw new Error('Only an unstepped world can be a replay template');return {bytes:this.world.takeSnapshot(),body:this.body.handle,vendor:this.vendorBody?.handle??null,...(this.vendorBase?{vendorBase:{...this.vendorBase}}:{})};}
  private catchResult(t:TargetSpec):CatchResult{return {product:t.kind==='vendor'?null:(t.productId??t.id),instance:t.id,points:t.points,...(t.kind==='vendor'?{target:'vendor-head' as const}:{})};}
  dispose():void{if(!this.options.world)this.world.free();}
 }
