@@ -1,3 +1,4 @@
+import {AccountContent} from './account-page.js';
 import {LeaderboardContent,TrophyIcon} from './leaderboard-page.js';
 import {PricingContent} from './pricing-page.js';
 import {availableRings} from './ring-balance.js';
@@ -153,6 +154,7 @@ export const Contact=()=>`${SiteNav()}<article class="content-page closure-page"
 export const NotFound=()=>`${SiteNav()}<article class="content-page"><div class="not-found-block"><img src="/assets/brand/folkplay-icon-128.png" width="96" height="96" alt="FolkPlay"><p class="not-found-code">404</p><h1>This page has wandered off.</h1><p>The stall is still here. Head back to TAOQUAN or read the game guide.</p><div class="panel-actions">${href('Back to TAOQUAN','/','button primary')}${href('Game guide','/how-to-play/','button')}</div></div></article>${SiteFooter()}`;
 export function renderPage(route:string,state:Progress,_testCredits=false):string {
  const notice=PreviewNotice(route==='/__dev/ui/');
+ if(route==='/account/')return `${SiteNav()}<div id="account-root">${AccountContent(state,{data:null,billing:null,loading:true,authenticated:false,message:'',tab:'classic',allScores:false,billingMessage:'',billingChecking:true,billingBusy:false})}</div>${SiteFooter()}`;
  if(route==='/leaderboard/')return `${SiteNav()}<div id="leaderboard-root">${LeaderboardContent(state)}</div>${SiteFooter()}`;
  if(route==='/daily-challenge/')return `${SiteNav()}<div class="daily-challenge-banner"><div><h1>Daily challenge</h1><span>20 rings · Base points only · One attempt per UTC day</span><strong id="challenge-timer"></strong></div><button type="button" class="button primary" data-action="challenge-intro">${state.round?.challenge&&state.round.status==='active'?'Resume challenge':'Play daily challenge'}</button><a href="/leaderboard/?period=daily">Leaderboard ↗</a></div>${GameShell(state,true,true)}${SiteFooter()}`;
  if(route==='/pricing/')return `${SiteNav()}<div id="pricing-root">${PricingContent(state)}</div>${SiteFooter()}`;

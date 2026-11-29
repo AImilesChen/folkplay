@@ -1,3 +1,4 @@
+import {coinActivityWrites} from './account-center.js';
 import {createRemoteJWKSet,jwtVerify} from 'jose';
 import type {JWTPayload} from 'jose';
 import {applyCommand,DomainError,newProgress,validProgress} from '../model.js';
@@ -12,7 +13,7 @@ import type {Replay} from './ranking-store.js';
 import type {ReplayAssets} from './ranking-physics.js';
 
 export interface Statement {bind(...values:unknown[]):Statement;first<T=Record<string,unknown>>():Promise<T|null>;all?<T=Record<string,unknown>>():Promise<{results:T[]}>;run():Promise<{meta:{changes:number}}>}
-export interface AuthEnv {AUTH_DB?:{prepare(sql:string):Statement;batch?(statements:Statement[]):Promise<unknown[]>};GOOGLE_CLIENT_ID?:string;GOOGLE_CLIENT_SECRET?:string;BILLING_READY?:string;RANKING_READY?:string;ASSETS?:ReplayAssets}
+export interface AuthEnv {AUTH_DB?:{prepare(sql:string):Statement;batch?(statements:Statement[]):Promise<unknown[]>};GOOGLE_CLIENT_ID?:string;GOOGLE_CLIENT_SECRET?:string;BILLING_READY?:string;RANKING_READY?:string;ACCOUNT_CENTER_READY?:string;ASSETS?:ReplayAssets}
 interface User {id:string;email:string;name:string;progress:string|null;revision:number}
 export async function sessionUser(req:Request,env:AuthEnv):Promise<User|null>{
  const raw=cookie(req,cookieName(new URL(req.url),'session'));if(!env.AUTH_DB||!/^[a-f0-9]{64}$/.test(raw))return null;
@@ -137,7 +138,7 @@ export async function handleAuth(req:Request,env:AuthEnv,deps:{fetch?:typeof fet
    if(!validProgress(next)||JSON.stringify(next).length>400000)return reply({code:'invalid',error:'The game action could not be saved.'},400);
    const save=db.prepare('UPDATE account_users SET progress=?,revision=?,updated=? WHERE id=? AND revision=?').bind(JSON.stringify(next),next.revision,now,user.id,current.revision);
    let saved:{meta:{changes:number}};
-   const writes=[...ranking];
+   const writes=[...ranking,...coinActivityWrites(env,user.id,current,next,cmd,id,now)];
    if(env.BILLING_READY==='1'&&db.batch&&next.coins<current.coins){
     const paid=(await db.prepare('SELECT COALESCE(SUM(remaining),0) coins FROM billing_grants WHERE user_id=?').bind(user.id).first<{coins:number}>())?.coins||0;
     const spend=Math.max(0,current.coins-next.coins-Math.max(0,current.coins-paid));

@@ -25,7 +25,7 @@ test('release candidate serves public routes, contact and game assets while deve
  const server=createPreviewServer('dist-release');await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const origin=`http://127.0.0.1:${server.address().port}`;
  try{
-  for(const route of ['/leaderboard/','/daily-challenge/','/pricing/','/','/games/ring-toss/','/how-to-play/','/collection/','/privacy','/terms','/contact']){
+  for(const route of ['/account/','/leaderboard/','/daily-challenge/','/pricing/','/','/games/ring-toss/','/how-to-play/','/collection/','/privacy','/terms','/contact']){
    const response=await fetch(origin+route),html=await response.text();assert.equal(response.status,200,route);
    assert.match(html,/name="robots" content="noindex,nofollow"/);
    assert.doesNotMatch(html,/Free tutorial|tutorial rings|5 free|UI test tools|Local preview|UI copy draft|Email address pending|Prototype catalogue|Test Coins|href="\/__dev\//i,route);
@@ -37,6 +37,6 @@ test('release candidate serves public routes, contact and game assets while deve
   assert.match(await(await fetch(origin+'/robots.txt')).text(),/Disallow: \//);
   assert.doesNotMatch(await(await fetch(origin+'/sitemap.xml')).text(),/<loc>/);
   const headers=await readFile('dist-release/_headers','utf8');assert.match(headers,/X-Robots-Tag: noindex, nofollow/);
-  const record=JSON.parse(await readFile('evidence/build-candidate.json','utf8'));assert.equal(record.deploymentPerformed,false);assert.equal(record.routes.length,11);assert(!record.routes.some(r=>r.startsWith('/__dev/')));
+  const record=JSON.parse(await readFile('evidence/build-candidate.json','utf8'));assert.equal(record.deploymentPerformed,false);assert.equal(record.routes.length,12);assert(!record.routes.some(r=>r.startsWith('/__dev/')));
  }finally{await new Promise(resolve=>server.close(resolve));}
 });

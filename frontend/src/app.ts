@@ -1,3 +1,7 @@
+import {AccountContent,AccountProfileForm,CoinActivityContent} from './account-page.js';
+import type {AccountTab} from './account-page.js';
+import {loadAccountDashboard} from './account-center.js';
+import type {AccountDashboard} from './account-center.js';
 import {LeaderboardContent} from './leaderboard-page.js';
 import type {RankingData,RankingPeriod} from './ranking.js';
 import {GoogleLoginFlow,rememberLoginPosition,takeLoginPosition} from './auth-navigation.js';
@@ -33,6 +37,8 @@ const physicsLab=(route==='/__dev/game/'||currentLab)&&CONFIG.stage==='frontend-
 const localTestCredits=CONFIG.stage==='frontend-preview'&&['127.0.0.1','localhost','[::1]'].includes(location.hostname)&&(physicsLab||inLab||route==='/'||route==='/games/ring-toss/');
 const progressKey=inLab?'folkplay.frontend-preview.v1':physicsLab?(currentLab?'folkplay.physics-lab.'+route.split('/')[3]:'folkplay.physics-lab.v4'):STORAGE_KEY;
 let activeProgressKey=progressKey;
+let accountDashboard:AccountDashboard|null=null,accountDashboardLoading=true,accountDashboardMessage='',accountTab:AccountTab='classic',accountAllScores=false,accountDashboardRequest=0;
+let requestedAccountShare=new URLSearchParams(location.search).get('share')==='1',sceneReadyForShare=false;
 let rankingData:RankingData|null=null,rankingPeriod:RankingPeriod=(['total','daily','weekly'].includes(new URLSearchParams(location.search).get('period')||'')?new URLSearchParams(location.search).get('period'):'total') as RankingPeriod,rankingCountry='',rankingOffset=0,rankingMessage='',rankingLoading=true,rankingEditing=false,rankingRequest=0;
 let billingStatus:BillingStatus|null=null,billingMessage='',billingBusy=false,billingChecking=true;
 let accountUser:AccountUser|null=null,accountChecking=CONFIG.stage==='production',accountUnavailable=false,accountMessage='';
@@ -203,7 +209,7 @@ function repaint():void {
  if(route==='/collection/'){repaintCollection();updateAccountUi();engine.configure(state().settings);document.documentElement.dataset.reduceMotion=String(state().settings.reduceMotion);return;}
  const focus=(document.activeElement as HTMLElement|null)?.dataset.action;
  const retained=!inLab?site.querySelector('#game-viewport'):null;
- site.innerHTML=renderPage(route,state(),localTestCredits);updateAccountUi();renderBillingUi();renderRankingUi();
+ site.innerHTML=renderPage(route,state(),localTestCredits);updateAccountUi();renderBillingUi();renderRankingUi();renderAccountUi();
  syncMenu();
  const powerPercent=state().round?.status==='active'?Math.round(aim.power*100):0;
  const power=site.querySelector<HTMLInputElement>('#throw-power');if(power)power.value=String(powerPercent);const powerLabel=site.querySelector('#throw-power-value');if(powerLabel)powerLabel.textContent=powerPercent+'%';
@@ -218,6 +224,7 @@ function repaint():void {
  syncDeviceLayout();
  if(physicsLab)renderPhysicsLab();
  if(focus)focusAction(focus);
+ maybeAccountShare();
 }
 function closeModal(fromHistory=false):void {
  if(busy)return;
@@ -260,7 +267,7 @@ async function transact(cmd:Command,onSuccess?:()=>void):Promise<boolean> {
  if(accountChecking||accountUnavailable){toast(accountChecking?'Checking your account…':'Reconnect your account before changing saved progress.');if(accountUnavailable)openModal('account');return false;}
  if(store.pending){openModal('unknown');return false;}
  busy=true;lastOperation=cmd;if(modal)renderModal();
- try{await store.commit(cmd,id());busy=false;repaint();onSuccess?.();return true;}
+ try{await store.commit(cmd,id());busy=false;repaint();onSuccess?.();if(route==='/account/')void refreshAccountDashboard();return true;}
  catch(error){
   const e=error instanceof DomainError?error:new DomainError('unexpected','The action could not be completed. Your last confirmed record is unchanged.');
   busy=false;success=e.message;
@@ -318,7 +325,7 @@ function renderModal():void {
  if(modal==='daily'){
   const day=dailyAt(s,Date.now());
   const tasks=dailyTasks(s).map(t=>`<div class="task-row"><div>${t.title}<small>${t.id==='checkin'?(t.claimed?'Claimed today':'Ready today'):t.id==='share'?'Post, return and self-confirm once today':`${t.count} / ${t.goal} ${t.id==='throws-10'?'valid throws':'completed'}`}</small></div>${button(t.claimed?'Claimed':t.id==='share'?`Share · +${t.coins}`:`Claim ${t.coins}`,t.action,'primary',disabled||t.claimed||(!t.ready&&t.id!=='share'))}</div>`).join('');
-  panel('Your daily coins',`<div class="eyebrow">UTC day ${day.day} · Up to ${dailyCoinMax(s)} coins</div>${tasks}<p class="safe-note">${CLASSIC_COMPLETION} Each reward can be claimed once per UTC day. Sharing is self-confirmed, without checking the social post.</p>${success?`<p class="inline-status" role="status">${escapeHTML(success)}</p>`:''}`,button('Back to the stall','close','primary',disabled),true);return;
+  panel('Your daily coins',`<div class="eyebrow">UTC day ${day.day} · Up to ${dailyCoinMax(s)} coins</div>${tasks}<p class="safe-note">${CLASSIC_COMPLETION} Each reward can be claimed once per UTC day. Sharing is self-confirmed, without checking the social post.</p>${success?`<p class="inline-status" role="status">${escapeHTML(success)}</p>`:''}`,button(route==='/account/'?'Done':'Back to the stall','close','primary',disabled),true);return;
  }
  if(modal==='share'){
   const day=dailyAt(s,Date.now()),claimed=!!day.shareClaimed,ready=!!shareFile&&!sharePreparing,locked=disabled||!ready||sharePublishing;
@@ -328,11 +335,14 @@ function renderModal():void {
   const preview=sharePreview?`<figure class="share-image-preview"><img src="${sharePreview}" alt="Your TAOQUAN game screenshot"><figcaption>${escapeHTML(MODE_LABELS[shareMode as Mode])} <span>·</span> <strong>${shareScore} points</strong></figcaption></figure>`:`<div class="share-image-wait" role="status">${sharePreparing?'Preparing screenshot…':escapeHTML(shareError||'Screenshot unavailable.')}${shareError?button('Retry','share-refresh'):''}</div>`;
   panel('Share your game',`${preview}<div class="share-destination"><div class="share-platforms" aria-label="Choose a social platform">${social('facebook','Facebook',facebook)}${social('x','X',x)}</div><p class="share-caption">${escapeHTML(sharePublishing?'Preparing your game card…':success||'Choose a platform. Post, then return here.')}</p><div class="share-secondary">${button('↓ Save image','share-download','',locked)}${shareFile&&canShareImage(shareFile)?button('More sharing','share-device','',locked):''}</div><p class="share-disclosure">Platform sharing creates a public game card for 7 days. <a href="/how-to-play/#coins" target="_blank" rel="noopener">Reward rules ↗</a></p></div>`,claimed?'<p class="share-claimed" role="status">✓ Today’s 30 coins claimed</p>':button('I posted · Claim 30 coins','claim-share','primary',disabled||!ready||sharePublishing||!day.shareStarted));return;
  }
+ if(modal==='account-profile'){panel('Your public profile',AccountProfileForm(accountDashboard?.profile||null));return;}
+ if(modal==='account-activity'){panel('Coin activity',CoinActivityContent(accountDashboard?.activity||[]),button('Done','close','primary'),true);return;}
+ if(modal==='account-delete'){panel('Request account deletion','<p>Contact support from your Google sign-in email to request deletion of your account, cloud save and public profile. We may need to verify ownership. Purchase records may be retained where required.</p>',href('Email deletion request','mailto:support@folkplay.org?subject=FolkPlay%20account%20deletion%20request','button primary')+button('Keep my account','close'));return;}
  if(modal==='settings'){
   const fullscreen=button(document.body.classList.contains('game-expanded')?'Exit full screen':'Full screen','fullscreen');
   const viewShortcuts=site.querySelector('.stall-shell')
    ? fullscreen+button('My scores','scores')+href('Collection','/collection/','button')+href('How to Play','/how-to-play/','button')
-   : button('Expand game','expand')+fullscreen;
+   : isGame()?button('Expand game','expand')+fullscreen:'';
   const p=s.settings;panel('Settings',`<div class="view-controls">${viewShortcuts}</div><form id="settings-form"><div class="settings-row"><label for="set-sound">Sound<small>Game effects and original Chinese vendor voice</small></label><input id="set-sound" name="sound" type="checkbox"${p.sound?' checked':''}></div><div class="settings-row"><label for="set-volume">Volume</label><input id="set-volume" name="volume" type="range" min="0" max="100" value="${p.volume}"></div><div class="settings-row"><label for="set-subtitles">Event subtitles<small>Only when an event line plays</small></label><input id="set-subtitles" name="subtitles" type="checkbox"${p.subtitles?' checked':''}></div><div class="settings-row"><label for="set-quality">Quality</label><select id="set-quality" name="quality">${['auto','low','high'].map(v=>`<option value="${v}"${v===p.quality?' selected':''}>${v[0]!.toUpperCase()+v.slice(1)}</option>`).join('')}</select></div><div class="settings-row"><label for="set-motion">Reduce motion<small>Shorter celebrations and fewer effects</small></label><input id="set-motion" name="reduceMotion" type="checkbox"${p.reduceMotion?' checked':''}></div></form><p class="safe-note">Low quality limits render resolution and turns off shadows. These settings apply to the live 3D scene.</p>`,button(disabled?'Saving…':'Save settings','save-settings','primary',disabled)+button('Preview vendor voice','test-sound','',disabled));return;
  }
  if(modal==='age-required'){
@@ -420,7 +430,8 @@ async function dispatch(action:string):Promise<void> {
   try{await engine.prepare('classic','');}catch{toast('The stall is not ready. No attempt was used.');return;}
   if(await transact({type:'challenge-start',...(r?.status==='active'?{replaceRound:true}:{})})){closeModal();menuCollapsed=true;tasksCollapsed=true;syncMenu();void refreshRanking();}return;
  }
- if(action==='upcoming-login'||action==='account'){openModal('account',action);return;}
+ if(action==='upcoming-login'||action==='account'){if(accountUser&&!accountUnavailable){if(route==='/account/')document.getElementById('overview')?.scrollIntoView({behavior:'smooth'});else location.assign('/account/');}else openModal('account',action);return;}
+ if(action.startsWith('ac-')){await dispatchAccountCenter(action);return;}
  if(action.startsWith('buy:')||action.startsWith('check-order:')||action==='billing-portal'){await dispatchBilling(action);return;}
  if(action==='google-login'){if(busy||state().round?.pendingShot){toast('Wait for the current throw to settle before logging in.');return;}const path=location.pathname+location.search+location.hash;try{rememberLoginPosition(sessionStorage,path,scrollX,scrollY);}catch{}accountMessage='';loginFlow.start(path);if(modal==='account')renderModal();return;}
  if(action==='google-login-focus'){loginFlow.focus();return;}
@@ -452,7 +463,7 @@ async function dispatch(action:string):Promise<void> {
  if(action==='settings'){openModal('settings',action);return;}
  if(action==='scores'){openModal('scores',action);return;}
  if(action==='sound'){await transact({type:'settings',value:{...state().settings,sound:!state().settings.sound}});return;}
- if(action==='save-settings'){await transact({type:'settings',value:settingsFromForm()},()=>{success='';closeModal();toast('Settings saved in this browser.');});return;}
+ if(action==='save-settings'){await transact({type:'settings',value:settingsFromForm()},()=>{success='';closeModal();toast(accountUser?'Settings saved to your account.':'Settings saved in this browser.');});return;}
  if(action==='test-sound'){vendorFeedback.preview(settingsFromForm());return;}
  if(action==='exchange'){success='';openModal('exchange',action);return;}
  if(action==='daily'){if(requireAge('daily')){success='';openModal('daily',action);}return;}
@@ -467,10 +478,10 @@ async function dispatch(action:string):Promise<void> {
  if(action==='exchange-selected'){
   if(!await acceptGameAge())return;
   const offer=RULES.rings.packages.find(p=>p.id===classicPack)!;
-  await transact({type:'exchange',pack:classicPack},()=>{modal='classic-intro';success='';announce(`${offer.rings} rings added. Ready to start.`);});return;
+  await transact({type:'exchange',pack:classicPack},()=>{if(route==='/account/'){success='';closeModal();toast(`${offer.rings} rings added to your available rings.`);}else{modal='classic-intro';success='';announce(`${offer.rings} rings added. Ready to start.`);}});return;
  }
  if(action==='inline-login'){if(await acceptGameAge())await transact({type:'login'},()=>{success='Check-in coins added.';announce(success);});return;}
- if(action==='claim-login'){const coins=dailyTasks(state())[0]!.coins;if(requireAge())await transact({type:'login'},()=>{success=coins+' check-in coins added.';analytics.event('daily_reward_claimed',{count:coins});if(modal)announce(success);else taskRewardFeedback(success);});return;}
+ if(action==='claim-login'){const before=state().coins;if(requireAge())await transact({type:'login'},()=>{const coins=state().coins-before;success=coins+' check-in coins added.';analytics.event('daily_reward_claimed',{count:coins});if(modal)announce(success);else taskRewardFeedback(success);});return;}
  if(action.startsWith('mission:')){if(requireAge())await transact({type:'mission',mission:action.slice(8)},()=>{success='Task reward added to your coins.';if(modal)announce(success);else taskRewardFeedback(success);});return;}
  if(action==='share'){if(requireAge('share')){shareCardUrl='';success='';openModal('share',action);}return;}
  if(action==='share-refresh'){if(requireAge('share'))void prepareShareImage();return;}
@@ -548,7 +559,7 @@ async function mountLiveView():Promise<void> {
  const viewport=document.getElementById('game-viewport'),host=document.getElementById('webgl-host');if(!viewport||!host)return;
  const loading=document.getElementById('game-loading')!,error=document.getElementById('game-load-error')!;
  loading.hidden=false;error.hidden=true;
- try{await engine.mount?.(host);await engine.prepare(state().round?.mode??'classic',state().round?.id??'');loading.hidden=true;error.hidden=true;syncGamePause();}
+ try{await engine.mount?.(host);await engine.prepare(state().round?.mode??'classic',state().round?.id??'');loading.hidden=true;error.hidden=true;syncGamePause();sceneReadyForShare=true;maybeAccountShare();}
  catch{loading.hidden=true;error.hidden=false;announce('The 3D view could not start. Check WebGL support or retry.');}
 }
 function bindScene():void {
@@ -680,7 +691,7 @@ document.addEventListener('keydown',e=>{
 },true);
 
 function updateAccountUi():void{
- site.querySelectorAll<HTMLElement>('.nav-account').forEach(el=>{el.textContent=accountChecking?'Checking…':accountUser?'My account':'Log in';el.setAttribute('aria-label',accountUser?'My account, '+accountUser.name:'Log in with Google');});
+ site.querySelectorAll<HTMLElement>('.nav-account').forEach(el=>{el.innerHTML=accountChecking?'Checking…':accountUser?'<img class="ac-nav-avatar" src="'+productById(accountDashboard?.profile?.avatar||'bamboo-panda')!.image+'" width="29" height="29" alt=""><span>My account</span>':'Log in';el.setAttribute('aria-label',accountUser?'My account, '+accountUser.name:'Log in with Google');});
  site.querySelectorAll('[data-save-label]').forEach(el=>{el.textContent=accountUser?'Cloud save · '+(accountUnavailable?'Reconnect':'Connected'):'Guest progress · This browser';});
 }
 async function loadAccount():Promise<void>{
@@ -705,7 +716,7 @@ async function loadAccount():Promise<void>{
   const hadAccount=!!accountUser||!!localStorage.getItem('folkplay.account-id')||new URL(location.href).searchParams.get('auth')==='signed-in';
   accountUnavailable=hadAccount;accountMessage='Account service is unavailable. Please retry.';
  }finally{
-  accountChecking=false;repaint();if(modal==='account')renderModal();syncGamePause();if(route==='/pricing/')void refreshBilling();if(route==='/leaderboard/'||route==='/daily-challenge/')void refreshRanking();
+  accountChecking=false;repaint();if(modal==='account')renderModal();syncGamePause();if(route==='/pricing/'||route==='/account/')void refreshBilling();if(route==='/account/')void refreshAccountDashboard();maybeAccountShare();if(route==='/leaderboard/'||route==='/daily-challenge/')void refreshRanking();
  }
  const status=new URL(location.href).searchParams.get('auth');
  if(status){const clean=new URL(location.href);clean.searchParams.delete('auth');history.replaceState(history.state,'',clean.pathname+clean.search+clean.hash);if(status!=='signed-in'){accountMessage=status==='cancelled'?'Google login was cancelled. Your guest progress is unchanged.':'Google login could not finish. Please retry.';openModal('account');}else if(accountUser)toast('Logged in. Your account progress is ready.');}
@@ -716,13 +727,64 @@ void loadAccount();
 if(route==='/pricing/'&&CONFIG.stage!=='production')void refreshBilling();
 
 function renderBillingUi():void{
- const root=document.getElementById('pricing-root');if(!root)return;
+ const root=document.getElementById('pricing-root');if(!root){renderAccountUi();return;}
  const focused=(document.activeElement as HTMLElement)?.dataset.action;
  root.innerHTML=PricingContent(state(),billingStatus,billingMessage,billingBusy,billingChecking);
  if(focused?.startsWith('buy:')||focused?.startsWith('check-order:'))focusAction(focused);
 }
+
+function renderAccountUi():void{
+ const root=document.getElementById('account-root');if(!root)return;
+ const focus=(document.activeElement as HTMLElement|null)?.dataset.action;
+ root.innerHTML=AccountContent(state(),{data:accountUser&&accountDashboard?.user.id===accountUser.id?accountDashboard:null,billing:billingStatus,loading:accountChecking||accountDashboardLoading,authenticated:!!accountUser,message:accountMessage||accountDashboardMessage,tab:accountTab,allScores:accountAllScores,billingMessage,billingChecking,billingBusy});
+ syncAccountSections();
+ if(focus?.startsWith('ac-')||focus==='claim-login')focusAction(focus);
+}
+async function refreshAccountDashboard():Promise<void>{
+ if(route!=='/account/')return;
+ const sequence=++accountDashboardRequest,uid=accountUser?.id;
+ if(!uid){accountDashboard=null;accountDashboardLoading=false;renderAccountUi();return;}
+ accountDashboardLoading=true;renderAccountUi();
+ try{
+  const data=await loadAccountDashboard();
+  if(sequence!==accountDashboardRequest||accountUser?.id!==uid)return;
+  if(data.user.id!==uid)throw new Error('Your account changed. Please reconnect.');
+  if(!store.pending&&!busy&&data.progress.revision>=state().revision){store.attachRemote(accountRemote,data.progress);}
+  accountDashboard=data;accountDashboardMessage='';
+ }catch(error){if(sequence===accountDashboardRequest)accountDashboardMessage=error instanceof Error?error.message:'Account overview could not be loaded. Please retry.';}
+ finally{if(sequence===accountDashboardRequest){accountDashboardLoading=false;renderAccountUi();updateAccountUi();}}
+}
+async function saveAccountProfile(value:unknown):Promise<void>{
+ const response=await fetch('/api/leaderboards/profile',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-FolkPlay-Request':'1'},body:JSON.stringify(value),signal:AbortSignal.timeout(20000)});
+ const data=await response.json() as {error?:string};if(!response.ok)throw new Error(data.error||'Your profile could not be saved.');
+ await refreshAccountDashboard();
+}
+async function dispatchAccountCenter(action:string):Promise<void>{
+ if(action==='ac-refresh'){if(store.pending||busy){toast('Wait for the original action to finish before checking sync.');return;}await loadAccount();return;}
+ if(!accountUser||!accountDashboard){openModal('account');return;}
+ if(action.startsWith('ac-tab:')){const tab=action.slice(7);if(['classic','special','daily'].includes(tab)){accountTab=tab as AccountTab;accountAllScores=false;renderAccountUi();}return;}
+ if(action==='ac-all-scores'){accountAllScores=!accountAllScores;renderAccountUi();return;}
+ if(action==='ac-edit-profile'){openModal('account-profile',action);return;}
+ if(action==='ac-activity'){openModal('account-activity',action);return;}
+ if(action==='ac-delete'){openModal('account-delete',action);return;}
+ if(action==='ac-visibility'&&accountDashboard.profile&&!accountDashboardLoading){
+  accountDashboardLoading=true;renderAccountUi();
+  try{await saveAccountProfile({...accountDashboard.profile,listed:!accountDashboard.profile.listed});toast('Leaderboard visibility updated.');}
+  catch(error){accountDashboardLoading=false;accountDashboardMessage=error instanceof Error?error.message:'Visibility could not be saved.';renderAccountUi();}
+ }
+}
+function maybeAccountShare():void{
+ if(!requestedAccountShare||!isGame()||!sceneReadyForShare||accountChecking||accountUnavailable||modal||state().round?.pendingShot)return;
+ requestedAccountShare=false;const clean=new URL(location.href);clean.searchParams.delete('share');history.replaceState(history.state,'',clean.pathname+clean.search+clean.hash);void dispatch('share');
+}
+document.addEventListener('submit',async e=>{
+ const form=e.target;if(!(form instanceof HTMLFormElement)||form.id!=='account-profile-form')return;e.preventDefault();
+ const input=new FormData(form),submit=form.querySelector<HTMLButtonElement>('[type="submit"]');if(!submit||submit.disabled)return;submit.disabled=true;
+ try{await saveAccountProfile({nickname:input.get('nickname'),country:input.get('country'),avatar:input.get('avatar'),listed:input.has('listed')});closeModal();toast('Your public profile is saved.');}
+ catch(error){const message=form.querySelector<HTMLElement>('#ac-profile-error');if(message){message.textContent=error instanceof Error?error.message:'Could not save your profile.';message.hidden=false;}submit.disabled=false;}
+});
 async function refreshBilling():Promise<void>{
- if(route!=='/pricing/')return;
+ if(route!=='/pricing/'&&route!=='/account/')return;
  try{billingStatus=await loadBilling();}catch{billingMessage='Purchase availability could not be loaded. Please refresh to retry.';}
  finally{billingChecking=false;renderBillingUi();}
  const order=new URL(location.href).searchParams.get('order');
@@ -789,3 +851,14 @@ async function refreshResultRanking():Promise<void>{
  try{const response=await fetch('/api/leaderboards?period='+(round.challenge?'daily':'total'),{credentials:'same-origin',cache:'no-store'});if(!response.ok)return;const data=await response.json() as RankingData;const target=dialog.querySelector('#rank-result-summary span');if(modal==='result'&&state().round?.id===round.id&&target){target.textContent=data.mine?`Your ${round.challenge?'daily':'total points'} rank: #${data.mine.rank} · ${data.mine.score.toLocaleString('en-US')} pts${round.challenge?' · provisional until the UTC cutoff':''}`:data.profile?'Your confirmed personal points are saved. Only server-verified ranked rounds enter the board.':'Choose a nickname and country on the leaderboard to start ranking.';}}
  catch{/* Personal results remain available when the public board is unreachable. */}
 }
+
+function syncAccountSections():void{
+ const hash=['#scores','#rankings','#collectibles','#membership','#account-settings'].includes(location.hash)?location.hash:'#overview';site.querySelectorAll<HTMLAnchorElement>('.ac-sidebar a').forEach(link=>{const active=link.hash===hash;link.classList.toggle('is-active',active);if(active)link.setAttribute('aria-current','location');else link.removeAttribute('aria-current');});
+}
+window.addEventListener('hashchange',()=>{if(route==='/account/')syncAccountSections();});
+
+document.addEventListener('keydown',e=>{
+ const target=e.target;if(route!=='/account/'||!(target instanceof HTMLElement)||!target.closest('.ac-tabs')||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+ e.preventDefault();const tabs:AccountTab[]=['classic','special','daily'];let index=tabs.indexOf(accountTab);index=e.key==='Home'?0:e.key==='End'?2:(index+(e.key==='ArrowRight'?1:2))%3;
+ accountTab=tabs[index]!;accountAllScores=false;renderAccountUi();document.getElementById('ac-tab-'+accountTab)?.focus();
+});

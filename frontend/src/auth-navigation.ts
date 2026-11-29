@@ -2,7 +2,7 @@ export const AUTH_RESULTS=['signed-in','cancelled','expired','invalid','failed']
 export type AuthResult=typeof AUTH_RESULTS[number];
 export const isAuthResult=(value:unknown):value is AuthResult=>typeof value==='string'&&(AUTH_RESULTS as readonly string[]).includes(value);
 export const validLoginFlow=(value:unknown):value is string=>typeof value==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value);
-const pages=new Set(['/leaderboard/','/daily-challenge/','/','/how-to-play/','/pricing/','/collection/','/privacy','/terms','/contact','/games/ring-toss/']);
+const pages=new Set(['/account/','/leaderboard/','/daily-challenge/','/','/how-to-play/','/pricing/','/collection/','/privacy','/terms','/contact','/games/ring-toss/']);
 // Return only to a published local page, retaining its query and section anchor.
 export function loginReturnPath(value:unknown):string{
  if(typeof value!=='string'||value.length>1800||!value.startsWith('/')||value.startsWith('//')||/[\\\u0000-\u001f\u007f]/.test(value))return '/';

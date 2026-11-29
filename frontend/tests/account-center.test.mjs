@@ -1,0 +1,61 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
+import {handleAuth,hash} from '../.compiled/server/auth.js';
+import {handleAccountCenter} from '../.compiled/server/account-center.js';
+import {handleLeaderboards} from '../.compiled/server/leaderboards.js';
+import {newProgress,applyCommand,utcDay} from '../.compiled/model.js';
+import {AccountContent,AccountProfileForm,CoinActivityContent} from '../.compiled/account-page.js';
+import {loginReturnPath} from '../.compiled/auth-navigation.js';
+const token='c'.repeat(64),origin='https://folkplay.org';
+const request=(path,data,auth=true)=>new Request(origin+path,{method:data===undefined?'GET':'POST',headers:{...(auth?{Cookie:'__Host-folkplay_session='+token}:{}),...(data===undefined?{}:{Origin:origin,'Content-Type':'application/json','X-FolkPlay-Request':'1'})},...(data===undefined?{}:{body:JSON.stringify(data)})});
+async function fixture(){
+ const sql=new DatabaseSync(':memory:');for(const file of ['auth-schema.sql','billing-schema.sql','ranking-schema.sql','account-center-schema.sql'])sql.exec(readFileSync(new URL('../worker/'+file,import.meta.url),'utf8'));
+ function prepare(query,args=[]){return {bind(...values){return prepare(query,values);},async first(){return sql.prepare(query).get(...args)||null;},async all(){return {results:sql.prepare(query).all(...args)};},async run(){return {meta:{changes:Number(sql.prepare(query).run(...args).changes)}};}};}
+ let race=false;const env={ACCOUNT_CENTER_READY:'1',RANKING_READY:'1',BILLING_READY:'1',AUTH_DB:{prepare,async batch(statements){if(race){race=false;const p=JSON.parse(sql.prepare("SELECT progress FROM account_users WHERE id='one'").get().progress);p.revision++;sql.prepare("UPDATE account_users SET revision=?,progress=? WHERE id='one'").run(p.revision,JSON.stringify(p));}sql.exec('BEGIN');try{const result=[];for(const statement of statements)result.push(await statement.run());sql.exec('COMMIT');return result;}catch(e){sql.exec('ROLLBACK');throw e;}}}};
+ const now=Date.now(),progress=applyCommand(newProgress(now),{type:'age',value:'accepted'},'adult',now);
+ for(const id of ['one','two'])sql.prepare('INSERT INTO account_users VALUES(?,?,?,?,?,?,?,?)').run(id,id+'-google',id+'@private.test',id==='one'?'Private Google Name':'Other private name',JSON.stringify(progress),progress.revision,now,now);
+ sql.prepare('INSERT INTO account_sessions VALUES(?,?,?)').run(await hash(token),'one',now+86400000);
+ const state=()=>JSON.parse(sql.prepare("SELECT progress FROM account_users WHERE id='one'").get().progress);
+ const raw=async(command,id=crypto.randomUUID(),revision=state().revision)=>handleAuth(request('/api/account/command',{command,id,revision}),env);
+ const command=async(command,id)=>{const res=await raw(command,id);assert.equal(res.status,200,JSON.stringify(await res.clone().json()));return (await res.json()).progress;};
+ const dashboard=async()=>(await (await handleAccountCenter(request('/api/account/dashboard'),env)).json());
+ return {sql,env,state,raw,command,dashboard,race(){race=true;}};
+}
+test('private dashboard requires a session, is no-store and never selects another account from input',async()=>{
+ const f=await fixture();const denied=await handleAccountCenter(request('/api/account/dashboard',undefined,false),f.env);assert.equal(denied.status,401);assert.match(denied.headers.get('Cache-Control'),/private, no-store/);assert.match(denied.headers.get('X-Robots-Tag'),/noindex/);
+ const res=await handleAccountCenter(request('/api/account/dashboard?user=two'),f.env),data=await res.json();assert.equal(res.status,200);assert.equal(data.user.id,'one');assert.equal(data.user.emailMasked,'o***@private.test');assert(!JSON.stringify(data).includes('two@private.test'));assert(!JSON.stringify(data).includes('one@private.test'));assert.equal((await handleAccountCenter(request('/api/account/dashboard',{}),f.env)).status,405);f.sql.close();
+});
+test('empty account uses actual saved resources and has no invented scores, profile or purchases',async()=>{
+ const f=await fixture(),data=await f.dashboard();assert.equal(data.progress.coins,100);assert.equal(data.profile,null);assert.deepEqual(data.ranks,{total:null,daily:null,weekly:null});assert.deepEqual(data.activity,[]);assert.deepEqual(data.challenges,[]);assert(data.updatedAt>0);
+ const html=AccountContent(data.progress,{data,billing:{enabled:false,membership:{active:false,until:0},orders:[]},loading:false,authenticated:true,message:'',tab:'classic',allScores:false,billingMessage:'',billingChecking:false,billingBusy:false});assert(html.includes('No orders yet'));assert(html.includes('No')||html.includes('Your next game'));assert(html.includes('Coming soon'));assert(!html.includes('DESIGN PREVIEW'));assert(!html.includes('1,840'));assert(!html.includes('Inventory'));assert(html.includes('100 extra with Plus'));f.sql.close();
+});
+test('coin ledger records acknowledged changes exactly once and excludes ring-only actions',async()=>{
+ const f=await fixture();await f.command({type:'login'},'check-in');await f.command({type:'login'},'check-in');await f.command({type:'exchange',pack:'rings-20'},'exchange');await f.command({type:'start',mode:'classic'},'start');
+ const data=await f.dashboard();assert.equal(data.progress.coins,130);assert.equal(data.activity.length,2);assert.equal(data.activity.find(r=>r.kind==='daily-check-in').delta,50);assert.equal(data.activity.find(r=>r.kind==='ring-exchange').balance,130);assert.equal(data.activity.find(r=>r.kind==='ring-exchange').delta,-20);assert(!data.activity.some(r=>r.id==='start'));f.sql.close();
+});
+test('coin activity and save roll back together on conflict; original retry cannot duplicate reward',async()=>{
+ const f=await fixture();f.race();const res=await f.raw({type:'login'},'conflict');assert.equal(res.status,409);assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM coin_activity').get().n,0);assert.equal(f.state().coins,100);await f.command({type:'login'},'conflict');await f.command({type:'login'},'conflict');assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM coin_activity').get().n,1);assert.equal(f.state().coins,150);f.sql.close();
+});
+test('account rank summaries match public rankings and respect hidden profiles',async()=>{
+ const f=await fixture(),now=Date.now();
+ await handleLeaderboards(request('/api/leaderboards/profile',{nickname:'Night Panda',country:'HK',avatar:'bamboo-panda',listed:true}),f.env);
+ for(const kind of ['classic','daily'])f.sql.prepare("INSERT INTO ranking_rounds(id,user_id,kind,day,physics_version,state,first_at,throws,score,hits,hard_hits,created,updated) VALUES(?,'one',?,?,'rapier-0.21-v11','complete',?,20,42,8,1,?,?)").run('one-'+kind,kind,utcDay(now),now,now,now);
+ f.sql.prepare("INSERT INTO ranking_profiles VALUES('two','two-public','Other Panda','other panda','US','fortune-pig',1,?,?)").run(now,now);
+ f.sql.prepare("INSERT INTO ranking_rounds(id,user_id,kind,day,physics_version,state,first_at,throws,score,hits,created,updated) VALUES('other','two','classic',?,'rapier-0.21-v11','complete',?,20,100,8,?,?)").run(utcDay(now),now,now,now);
+ const data=await f.dashboard();assert.equal(data.ranks.total.rank,2);assert.equal(data.ranks.daily.rank,1);assert.equal(data.ranks.weekly.rank,1);assert.equal(data.challenges.length,1);assert.equal(data.profile.country,'HK');
+ for(const period of ['total','daily','weekly']){const board=await(await handleLeaderboards(request('/api/leaderboards?period='+period),f.env)).json();assert.deepEqual(data.ranks[period],board.mine);}
+ f.sql.prepare("UPDATE ranking_profiles SET listed=0 WHERE user_id='one'").run();assert.deepEqual((await f.dashboard()).ranks,{total:null,daily:null,weekly:null});f.sql.close();
+});
+test('coin purchases are owner-scoped credits without inventing historical balances',async()=>{
+ const f=await fixture(),now=Date.now();for(const uid of ['one','two']){f.sql.prepare("INSERT INTO billing_orders(id,user_id,product,status,currency,cents,coins,created,updated) VALUES(?,?,'coins-300','paid','usd',199,300,?,?)").run(uid+'-order',uid,now,now);f.sql.prepare('INSERT INTO billing_grants VALUES(?,?,?,?,?)').run(uid+'-order',uid,300,300,now);}
+ const data=await f.dashboard();assert.equal(data.activity.length,1);assert.equal(data.activity[0].id,'one-order');assert.equal(data.activity[0].delta,300);assert.equal(data.activity[0].balance,null);assert(CoinActivityContent(data.activity).includes('refund details are in Orders'));f.sql.close();
+});
+test('legacy score history stays personal; corrupt save is recoverable instead of replaced by zeros',async()=>{
+ const f=await fixture();const p=f.state();p.scoreBook={totals:{classic:999,clear:0,magic:0,shower:0},history:[]};f.sql.prepare("UPDATE account_users SET progress=? WHERE id='one'").run(JSON.stringify(p));assert.equal((await f.dashboard()).progress.scoreBook.totals.classic,999);assert.equal((await f.dashboard()).ranks.total,null);
+ f.sql.prepare("UPDATE account_users SET progress='{}' WHERE id='one'").run();assert.equal((await handleAccountCenter(request('/api/account/dashboard'),f.env)).status,409);f.sql.close();
+});
+test('profile editor is opt-in and account is an allowed in-place OAuth return destination',()=>{
+ const html=AccountProfileForm(null);assert(html.includes('name="listed"'));assert(!html.includes('name="listed" checked'));assert(html.includes('Choose country / region'));assert.equal(loginReturnPath('/account/#membership'),'/account/#membership');
+});

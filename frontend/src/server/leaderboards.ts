@@ -1,6 +1,7 @@
+import {rankingQuery} from './ranking-query.js';
 import {sessionUser} from './auth.js';
 import type {AuthEnv} from './auth.js';
-import {validCountry,publicNickname,RANK_AVATARS,weekStart} from '../ranking.js';
+import {validCountry,publicNickname,RANK_AVATARS} from '../ranking.js';
 import type {RankingProfile,RankingEntry,RankingPeriod} from '../ranking.js';
 import {isExpired,utcDay} from '../model.js';
 import type {Progress} from '../model.js';
@@ -25,13 +26,7 @@ export async function handleLeaderboards(req:Request,env:AuthEnv):Promise<Respon
  const period=(url.searchParams.get('period')||'total') as RankingPeriod,country=url.searchParams.get('country')||'',day=url.searchParams.get('day')||today;
  const date=Date.parse(day+'T00:00:00Z'),offset=Number(url.searchParams.get('offset')||0);
  if(!['total','daily','weekly'].includes(period)||country&&!validCountry(country)||!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(date)||utcDay(date)!==day||day>today||now-date>91*86400000||!Number.isInteger(offset)||offset<0||offset>80||offset%20!==0)return json({error:'Invalid leaderboard filters.'},400);
- const week=weekStart(date),end=utcDay(Date.parse(week+'T00:00:00Z')+7*86400000),kind=period==='total'?'classic':'daily';
- const params:unknown[]=[kind];let filter='';
- if(period==='daily'){filter+=' AND r.day=?';params.push(day);}
- if(period==='weekly'){filter+=' AND r.day>=? AND r.day<?';params.push(week,end);}
- if(country){filter+=' AND p.country=?';params.push(country);}
- const attempts=period==='total'?'SUM(r.throws)':period==='daily'?'20':'140';
- const query=`WITH scores AS (SELECT p.public_id player,p.nickname,p.country,p.avatar,SUM(r.score) score,SUM(r.hits) hits,${attempts} throws,SUM(r.hard_hits) hardHits,CASE WHEN SUM(CASE WHEN r.state='active' AND (r.deadline IS NULL OR r.deadline>${now}) THEN 1 ELSE 0 END)>0 THEN 'active' ELSE 'complete' END state FROM ranking_profiles p JOIN ranking_rounds r ON r.user_id=p.user_id WHERE p.listed=1 AND r.kind=? AND r.first_at IS NOT NULL AND r.state<>'unverified'${filter} GROUP BY p.user_id${period==='total'?' HAVING SUM(r.score)>0':''}), ranked AS (SELECT *,RANK() OVER (ORDER BY score DESC,CAST(hits AS REAL)/NULLIF(throws,0) DESC,hardHits DESC) rank FROM scores)`;
+ const {query,params,week,end}=rankingQuery(period,day,country,now);
  const entries=(await db.prepare(query+' SELECT * FROM ranked ORDER BY rank,player LIMIT 21 OFFSET ?').bind(...params,offset).all!<RankingEntry>()).results;
  const leaders=offset===0?entries.slice(0,3):(await db.prepare(query+' SELECT * FROM ranked ORDER BY rank,player LIMIT 3').bind(...params).all!<RankingEntry>()).results;
  const count=await db.prepare(query+' SELECT COUNT(*) n FROM ranked').bind(...params).first<{n:number}>();
