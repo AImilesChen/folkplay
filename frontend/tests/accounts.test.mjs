@@ -24,6 +24,14 @@ test('callback verifies identity, consumes state once and stores only a hashed s
  const response=await handleAuth(callback(),e,deps);assert.equal(response.headers.get('Location'),origin+'/?auth=signed-in');const cookies=response.headers.getSetCookie();const session=cookies.find(c=>c.startsWith('__Host-folkplay_session=')).split(';')[0].split('=')[1];assert.equal(e.sql.prepare('SELECT token_hash FROM account_sessions').get().token_hash,await hash(session));
  const info=await (await handleAuth(req('/api/auth/session',{token:session}),e)).json();assert.equal(info.user.email,'player@example.test');assert.equal(info.progress,null);assert.equal((await handleAuth(callback(),e,deps)).headers.get('Location'),origin+'/?auth=expired');assert.equal(verified,1);e.sql.close();
 });
+test('OAuth credentials strip pasted whitespace consistently across redirect, token exchange and audience validation',async()=>{
+ const e=env();e.GOOGLE_CLIENT_ID='  unit-client\r\n';e.GOOGLE_CLIENT_SECRET='\tunit-secret\n';
+ const start=await handleAuth(req('/api/auth/google/start'),e),target=new URL(start.headers.get('Location')),state=target.searchParams.get('state');assert.equal(target.searchParams.get('client_id'),'unit-client');
+ const response=await handleAuth(req('/api/auth/google/callback?state='+state+'&code=unit-code',{headers:{Cookie:'__Host-folkplay_oauth='+state}}),e,{fetch:async(_url,options)=>{const sent=new URLSearchParams(options.body);assert.equal(sent.get('client_id'),'unit-client');assert.equal(sent.get('client_secret'),'unit-secret');return Response.json({id_token:'unit-token'});},verify:async(_token,audience)=>{assert.equal(audience,'unit-client');return {sub:'google-whitespace-user',email:'player@example.test',name:'Player'};}});
+ assert.equal(response.headers.get('Location'),origin+'/?auth=signed-in');e.sql.close();
+ for(const field of ['GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET']){const missing=env();missing[field]=' \r\n\t';assert.equal((await handleAuth(req('/api/auth/google/start'),missing)).status,503);assert.equal(missing.sql.prepare('SELECT COUNT(*) n FROM oauth_attempts').get().n,0);missing.sql.close();}
+});
+
 test('wrong-browser state, cancellation and expired state never create an account',async()=>{
  const e=env(),start=await handleAuth(req('/api/auth/google/start'),e),state=new URL(start.headers.get('Location')).searchParams.get('state');
  assert.equal((await handleAuth(req('/api/auth/google/callback?state='+state+'&code=unit'),e)).headers.get('Location'),origin+'/?auth=invalid');

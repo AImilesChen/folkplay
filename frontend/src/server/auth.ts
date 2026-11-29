@@ -36,26 +36,27 @@ export async function handleAuth(req:Request,env:AuthEnv,deps:{fetch?:typeof fet
  if(!path.startsWith('/api/auth/')&&!path.startsWith('/api/account/'))return null;
  if(url.hostname==='folkplay.org'&&url.protocol!=='https:'){url.protocol='https:';return new Response(null,{status:308,headers:{...privateHeaders,Location:url.href}});}
  if(!env.AUTH_DB)return reply({error:'Account service is temporarily unavailable.'},503);
- const db=env.AUTH_DB;
+ const db=env.AUTH_DB,clientId=env.GOOGLE_CLIENT_ID?.trim()||'',clientSecret=env.GOOGLE_CLIENT_SECRET?.trim()||'';
  if(path==='/api/auth/google/start'&&req.method==='GET'){
-  if(!env.GOOGLE_CLIENT_ID||!env.GOOGLE_CLIENT_SECRET)return reply({error:'Google login is not configured.'},503);
+  if(!clientId||!clientSecret)return reply({error:'Google login is not configured.'},503);
   const state=random(),verifier=random(),nonce=random(),network=await hash(Math.floor(now/3600000)+':'+(req.headers.get('CF-Connecting-IP')||'local'));
   const inserted=await db.prepare('INSERT INTO oauth_attempts(state_hash,verifier,nonce,expires,network) SELECT ?,?,?,?,? WHERE (SELECT COUNT(*) FROM oauth_attempts WHERE network=? AND expires>?)<10 AND (SELECT COUNT(*) FROM oauth_attempts WHERE expires>?)<1000').bind(await hash(state),verifier,nonce,now+600000,network,network,now,now).run();
   if(!inserted.meta.changes)return reply({error:'Too many login attempts. Please try again later.'},429);
   const challenge=btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
-  const target=new URL('https://accounts.google.com/o/oauth2/v2/auth');for(const [k,v] of Object.entries({client_id:env.GOOGLE_CLIENT_ID,redirect_uri:url.origin+'/api/auth/google/callback',response_type:'code',scope:'openid email profile',state,nonce,code_challenge:challenge,code_challenge_method:'S256',prompt:'select_account'}))target.searchParams.set(k,v);
+  const target=new URL('https://accounts.google.com/o/oauth2/v2/auth');for(const [k,v] of Object.entries({client_id:clientId,redirect_uri:url.origin+'/api/auth/google/callback',response_type:'code',scope:'openid email profile',state,nonce,code_challenge:challenge,code_challenge_method:'S256',prompt:'select_account'}))target.searchParams.set(k,v);
   return new Response(null,{status:302,headers:{...privateHeaders,Location:target.href,'Set-Cookie':setCookie(url,'oauth',state,600)}});
  }
  if(path==='/api/auth/google/callback'&&req.method==='GET'){
   const finish=(status:string,session?:string)=>{const h=new Headers({...privateHeaders,Location:url.origin+'/?auth='+status});h.append('Set-Cookie',setCookie(url,'oauth','',0));if(session)h.append('Set-Cookie',setCookie(url,'session',session,30*86400));return new Response(null,{status:302,headers:h});};
   try{
+   if(!clientId||!clientSecret)return finish('failed');
    const state=url.searchParams.get('state')||'',code=url.searchParams.get('code');
    if(!/^[a-f0-9]{64}$/.test(state)||cookie(req,cookieName(url,'oauth'))!==state)return finish('invalid');
    const attempt=await db.prepare('DELETE FROM oauth_attempts WHERE state_hash=? AND expires>? RETURNING verifier,nonce').bind(await hash(state),now).first<{verifier:string;nonce:string}>();
    if(!attempt)return finish('expired');if(url.searchParams.has('error'))return finish('cancelled');if(!code||code.length>4096)return finish('invalid');
-   const tokenResponse=await (deps.fetch||fetch)('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID!,client_secret:env.GOOGLE_CLIENT_SECRET!,code,code_verifier:attempt.verifier,grant_type:'authorization_code',redirect_uri:url.origin+'/api/auth/google/callback'}),signal:AbortSignal.timeout(15000)});
+   const tokenResponse=await (deps.fetch||fetch)('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:clientId,client_secret:clientSecret,code,code_verifier:attempt.verifier,grant_type:'authorization_code',redirect_uri:url.origin+'/api/auth/google/callback'}),signal:AbortSignal.timeout(15000)});
    if(!tokenResponse.ok)return finish('failed');const token=await tokenResponse.json() as {id_token?:string};if(!token.id_token)return finish('failed');
-   const identity=await (deps.verify||verifyGoogle)(token.id_token,env.GOOGLE_CLIENT_ID!,attempt.nonce);
+   const identity=await (deps.verify||verifyGoogle)(token.id_token,clientId,attempt.nonce);
    await db.prepare('INSERT INTO account_users(id,google_sub,email,name,created,updated) VALUES(?,?,?,?,?,?) ON CONFLICT(google_sub) DO UPDATE SET email=excluded.email,name=excluded.name,updated=excluded.updated').bind(crypto.randomUUID(),identity.sub,String(identity.email).slice(0,320),String(identity.name||'Player').slice(0,120),now,now).run();
    const user=await db.prepare('SELECT id FROM account_users WHERE google_sub=?').bind(identity.sub).first<{id:string}>();if(!user)return finish('failed');
    const old=cookie(req,cookieName(url,'session'));if(old)await db.prepare('DELETE FROM account_sessions WHERE token_hash=?').bind(await hash(old)).run();
