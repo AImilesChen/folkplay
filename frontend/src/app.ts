@@ -40,7 +40,7 @@ let activeProgressKey=progressKey;
 let accountDashboard:AccountDashboard|null=null,accountDashboardLoading=true,accountDashboardMessage='',accountTab:AccountTab='classic',accountAllScores=false,accountDashboardRequest=0;
 let requestedAccountShare=new URLSearchParams(location.search).get('share')==='1',sceneReadyForShare=false;
 let rankingData:RankingData|null=null,rankingPeriod:RankingPeriod=(['total','daily','weekly'].includes(new URLSearchParams(location.search).get('period')||'')?new URLSearchParams(location.search).get('period'):'total') as RankingPeriod,rankingCountry='',rankingOffset=0,rankingMessage='',rankingLoading=true,rankingEditing=false,rankingRequest=0;
-let billingStatus:BillingStatus|null=null,billingMessage='',billingBusy=false,billingChecking=true;
+let billingStatus:BillingStatus|null=null,billingMessage='',billingBusy=false,billingChecking=true,billingRequestSequence=0,billingCheckedAt=0;
 let accountUser:AccountUser|null=null,accountChecking=CONFIG.stage==='production',accountUnavailable=false,accountMessage='';
 const loginFlow=new GoogleLoginFlow({
  open:(url,name,features)=>window.open(url,name,features),
@@ -432,6 +432,7 @@ async function dispatch(action:string):Promise<void> {
  }
  if(action==='upcoming-login'||action==='account'){if(accountUser&&!accountUnavailable){if(route==='/account/')document.getElementById('overview')?.scrollIntoView({behavior:'smooth'});else location.assign('/account/');}else openModal('account',action);return;}
  if(action.startsWith('ac-')){await dispatchAccountCenter(action);return;}
+ if(action==='billing-refresh'){await refreshBilling();return;}
  if(action.startsWith('buy:')||action.startsWith('check-order:')||action==='billing-portal'){await dispatchBilling(action);return;}
  if(action==='google-login'){if(busy||state().round?.pendingShot){toast('Wait for the current throw to settle before logging in.');return;}const path=location.pathname+location.search+location.hash;try{rememberLoginPosition(sessionStorage,path,scrollX,scrollY);}catch{}accountMessage='';loginFlow.start(path);if(modal==='account')renderModal();return;}
  if(action==='google-login-focus'){loginFlow.focus();return;}
@@ -724,7 +725,9 @@ async function loadAccount():Promise<void>{
  if(accountUser&&isGame()&&state().round?.status==='active'&&!modal){if(isExpired(state().round,Date.now()))openModal('expired');else if(state().round?.pendingShot)openModal('resume');}
 }
 void loadAccount();
-if(route==='/pricing/'&&CONFIG.stage!=='production')void refreshBilling();
+if(route==='/pricing/')void refreshBilling();
+window.addEventListener('pageshow',()=>{if(route==='/pricing/'&&!billingBusy&&Date.now()-billingCheckedAt>1000)void refreshBilling();});
+window.addEventListener('focus',()=>{if(route==='/pricing/'&&!billingBusy&&Date.now()-billingCheckedAt>15000)void refreshBilling();});
 
 function renderBillingUi():void{
  const root=document.getElementById('pricing-root');if(!root){renderAccountUi();return;}
@@ -785,8 +788,11 @@ document.addEventListener('submit',async e=>{
 });
 async function refreshBilling():Promise<void>{
  if(route!=='/pricing/'&&route!=='/account/')return;
- try{billingStatus=await loadBilling();}catch{billingMessage='Purchase availability could not be loaded. Please refresh to retry.';}
- finally{billingChecking=false;renderBillingUi();}
+ const request=++billingRequestSequence;billingChecking=true;renderBillingUi();
+ try{const status=await loadBilling();if(request!==billingRequestSequence)return;billingStatus=status;billingMessage='';}
+ catch{if(request!==billingRequestSequence)return;billingStatus=null;billingMessage='We could not check purchase availability. Choose Retry purchase availability below.';}
+ finally{if(request===billingRequestSequence){billingChecking=false;billingCheckedAt=Date.now();renderBillingUi();}}
+ if(request!==billingRequestSequence)return;
  const order=new URL(location.href).searchParams.get('order');
  if(order&&/^buy-[a-f0-9-]{36}$/.test(order)&&billingStatus?.user){const clean=new URL(location.href);clean.searchParams.delete('order');history.replaceState(history.state,'',clean.pathname+clean.search+clean.hash);await dispatchBilling('check-order:'+order);}
  if(new URL(location.href).searchParams.get('checkout')==='cancelled'){billingMessage='Checkout cancelled. No coins were added.';renderBillingUi();}

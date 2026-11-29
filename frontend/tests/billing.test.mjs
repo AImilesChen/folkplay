@@ -9,6 +9,21 @@ import {dailyTasks} from '../.compiled/daily-tasks.js';
 import {BILLING_CATALOG} from '../.compiled/billing-catalog.js';
 import {PricingContent} from '../.compiled/pricing-page.js';
 const origin='https://preview.folkplay.test',token='b'.repeat(64);
+test('pricing distinguishes failed availability from closed sales and keeps retry actionable',()=>{
+ const p=newProgress(),failed=PricingContent(p,null,'Could not check purchase availability.',false,false);
+ assert.match(failed,/data-billing-mode="unavailable"/);
+ assert.match(failed,/data-action="billing-refresh">Retry purchase availability/);
+ assert.doesNotMatch(failed,/data-action="billing-refresh" disabled>Retry purchase/);
+ const disabled={mode:'disabled',enabled:false,user:false,membership:{active:false,until:0,cancelAtPeriodEnd:false},orders:[]};
+ const closed=PricingContent(p,disabled,'',false,false);assert.match(closed,/data-action="buy:vip-monthly" disabled>Purchases opening soon/);
+ const ready=PricingContent(p,{...disabled,mode:'test',enabled:true,user:true},'',false,false);
+ assert.match(ready,/data-billing-mode="test"/);assert.match(ready,/data-action="buy:vip-monthly">Get Plus/);assert.match(ready,/Test checkout/);
+});
+test('pricing lists the original member roadmap without claiming unimplemented perks are active',()=>{
+ const html=PricingContent(newProgress());
+ for(const text of ['7-day loyalty bonus','200 bonus coins, provisional','3 free full-booth refreshes / day','avatar frames &amp; collection displays','Ad removal when ads are introduced','Planned','150'])assert(html.includes(text),text);
+ assert(html.includes('still in development, not active benefits'));
+});
 const request=(path,data,auth=true,headers={})=>new Request(origin+'/api/billing/'+path,{method:data===undefined?'GET':'POST',headers:{...(auth?{Cookie:'__Host-folkplay_session='+token}:{}),...(data===undefined?{}:{Origin:origin,'Content-Type':'application/json','X-FolkPlay-Request':'1'}),...headers},...(data===undefined?{}:{body:JSON.stringify(data)})});
 async function fixture(){
  const sql=new DatabaseSync(':memory:');for(const file of ['auth-schema.sql','billing-schema.sql'])sql.exec(readFileSync(new URL('../worker/'+file,import.meta.url),'utf8'));
@@ -66,7 +81,7 @@ test('VIP is activated by a paid invoice; free check-in gets the extra 100 coins
 test('VIP cancellation retains paid access; failed renewal does not extend it; fresh provider state defeats stale events',async()=>{const f=await fixture(),{end}=await vip(f),sub=f.subs.get('sub_fixture');sub.cancel_at_period_end=true;await f.webhook('customer.subscription.updated',{id:sub.id,status:'old-data'});let status=await (await f.act('status')).json();assert.equal(status.membership.active,true);assert.equal(status.membership.cancelAtPeriodEnd,true);sub.status='past_due';sub.latest_invoice.status='open';await f.webhook('invoice.payment_failed',{parent:{subscription_details:{subscription:sub.id}}});status=await (await f.act('status')).json();assert.equal(status.membership.until,end*1000);sub.status='canceled';await f.webhook('customer.subscription.updated',{id:sub.id,status:'active'});status=await (await f.act('status')).json();assert.equal(status.membership.active,false);f.sql.close();});
 test('a portal cancellation using cancel_at is recovered by reconciling the existing paid VIP order',async()=>{const f=await fixture(),{session,end}=await vip(f),sub=f.subs.get('sub_fixture');sub.cancel_at_period_end=false;sub.cancel_at=end;const res=await f.act('check-order',{order:session.client_reference_id});assert.equal(res.status,200);const status=await (await f.act('status')).json();assert.equal(status.membership.active,true);assert.equal(status.membership.cancelAtPeriodEnd,true);assert.equal(status.membership.until,end*1000);f.sql.close();});
 test('refunded VIP invoice loses the refunded period and a duplicate old payment notification cannot restore it',async()=>{const f=await fixture();await vip(f);const charge={id:'ch_vip',amount:499,amount_refunded:499,payment_intent:'pi_vip',livemode:false};f.charges.set(charge.id,charge);f.intents.get('pi_vip').latest_charge.amount_refunded=499;await f.webhook('charge.refunded',charge);assert.equal((await (await f.act('status')).json()).membership.active,false);await f.webhook('invoice.paid',{parent:{subscription_details:{subscription:'sub_fixture'}}});assert.equal((await (await f.act('status')).json()).membership.active,false);assert.equal(f.balance().vipUntil,0);f.sql.close();});
-test('pricing renders separate monthly and one-time prices, all pack quantities, free play and unavailable state',()=>{const html=PricingContent(newProgress(),null,'',false,false);for(const text of ['$4.99','300','900','2,000','No subscription, no auto-renewal','Purchases opening soon','Keep playing free'])assert(html.includes(text),text);assert(!html.includes('Most popular'));assert(!html.includes('daily refresh'));});
+test('pricing renders separate monthly and one-time prices, all pack quantities, free play and unavailable state',()=>{const html=PricingContent(newProgress(),null,'',false,false);for(const text of ['$4.99','300','900','2,000','No subscription, no auto-renewal','Retry purchase availability','Keep playing free'])assert(html.includes(text),text);assert(!html.includes('Most popular'));assert(!html.includes('daily refresh'));});
 
 test('Plus awards 150 on first check-in; retries and revoked membership cannot grant it again',async()=>{
  const f=await fixture();await vip(f);const id=crypto.randomUUID();
