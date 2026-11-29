@@ -33,6 +33,7 @@ export async function handleLeaderboards(req:Request,env:AuthEnv):Promise<Respon
  const attempts=period==='total'?'SUM(r.throws)':period==='daily'?'20':'140';
  const query=`WITH scores AS (SELECT p.public_id player,p.nickname,p.country,p.avatar,SUM(r.score) score,SUM(r.hits) hits,${attempts} throws,SUM(r.hard_hits) hardHits,CASE WHEN SUM(CASE WHEN r.state='active' AND (r.deadline IS NULL OR r.deadline>${now}) THEN 1 ELSE 0 END)>0 THEN 'active' ELSE 'complete' END state FROM ranking_profiles p JOIN ranking_rounds r ON r.user_id=p.user_id WHERE p.listed=1 AND r.kind=? AND r.first_at IS NOT NULL AND r.state<>'unverified'${filter} GROUP BY p.user_id${period==='total'?' HAVING SUM(r.score)>0':''}), ranked AS (SELECT *,RANK() OVER (ORDER BY score DESC,CAST(hits AS REAL)/NULLIF(throws,0) DESC,hardHits DESC) rank FROM scores)`;
  const entries=(await db.prepare(query+' SELECT * FROM ranked ORDER BY rank,player LIMIT 21 OFFSET ?').bind(...params,offset).all!<RankingEntry>()).results;
+ const leaders=offset===0?entries.slice(0,3):(await db.prepare(query+' SELECT * FROM ranked ORDER BY rank,player LIMIT 3').bind(...params).all!<RankingEntry>()).results;
  const count=await db.prepare(query+' SELECT COUNT(*) n FROM ranked').bind(...params).first<{n:number}>();
  const stored=user?await db.prepare('SELECT public_id,nickname,country,avatar,listed FROM ranking_profiles WHERE user_id=?').bind(user.id).first<RankingProfile&{public_id:string;listed:boolean}>():null;
  const profile=stored?{nickname:stored.nickname,country:stored.country,avatar:stored.avatar,listed:!!stored.listed}:null;
@@ -42,5 +43,5 @@ export async function handleLeaderboards(req:Request,env:AuthEnv):Promise<Respon
  const progress=user?.progress?JSON.parse(user.progress) as Progress:null;
  const active=!!progress?.round?.challenge&&progress.round.status==='active'&&!isExpired(progress.round,now);
  const cutoff=period==='total'?0:Date.parse((period==='daily'?day:end)+'T00:00:00Z')+(period==='daily'?86400000:0)+900000;
- return json({enabled:true,authenticated:!!user,period,day,week,country,entries:entries.slice(0,20),more:entries.length>20&&offset<80,offset,players:count?.n||0,profile,mine,gap:mine?previous?Math.max(0,previous.score-mine.score):0:null,cutoff,challenge:user?{available:!attempted,active,started:!!attempted,score:attempted?.score||0,throws:attempted?.throws||0}:null});
+ return json({enabled:true,authenticated:!!user,period,day,week,country,entries:entries.slice(0,20),leaders,more:entries.length>20&&offset<80,offset,players:count?.n||0,profile,mine,gap:mine?previous?Math.max(0,previous.score-mine.score):0:null,cutoff,challenge:user?{available:!attempted,active,started:!!attempted,score:attempted?.score||0,throws:attempted?.throws||0}:null});
 }

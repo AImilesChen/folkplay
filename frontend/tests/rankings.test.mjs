@@ -8,7 +8,7 @@ import {newProgress,applyCommand,utcDay,validProgress} from '../.compiled/model.
 import {availableRings} from '../.compiled/ring-balance.js';
 import {RANK_AVATARS,validCountry,publicNickname,weekStart} from '../.compiled/ranking.js';
 import {productById} from '../.compiled/catalog.js';
-import {LeaderboardContent} from '../.compiled/leaderboard-page.js';
+import {LeaderboardContent,RankingPodium} from '../.compiled/leaderboard-page.js';
 const origin='https://folkplay.org',token='c'.repeat(64),today=()=>utcDay(Date.now());
 const hit={product:'bamboo-panda',points:2,steps:300,position:{x:0,y:0,z:0},rotation:{x:0,y:0,z:0,w:1}};
 const miss={...hit,product:null,points:0};
@@ -77,8 +77,8 @@ test('Top 100 pagination keeps own rank beyond the page and historical weekly su
   f.sql.prepare('INSERT INTO ranking_profiles VALUES(?,?,?,?,?,?,?,?,?)').run(uid,'public-'+i,'Test '+i,'test '+i,'US','fortune-pig',1,now,now);
   f.sql.prepare("INSERT INTO ranking_rounds(id,user_id,kind,day,physics_version,state,first_at,throws,score,hits,created,updated) VALUES(?,?,'classic',?,'rapier-0.21-v11','complete',?,20,?,1,?,?)").run('r-'+i,uid,today(),now,200-i,now,now);
  }
- let board=await f.board();assert.equal(board.entries.length,20);assert.equal(board.players,104);assert.equal(board.mine.rank,104);assert.equal(board.more,true);assert.equal(board.gap,96);
- board=await(await handleLeaderboards(request('/api/leaderboards?period=total&offset=80'),f.e)).json();assert.equal(board.entries.length,20);assert.equal(board.more,false);assert.equal(board.mine.rank,104);
+ let board=await f.board();assert.equal(board.entries.length,20);assert.equal(board.players,104);assert.equal(board.mine.rank,104);assert.equal(board.more,true);assert.equal(board.leaders.length,3);assert.equal(board.leaders[0].score,200);assert.equal(board.gap,96);
+ board=await(await handleLeaderboards(request('/api/leaderboards?period=total&offset=80'),f.e)).json();assert.equal(board.entries.length,20);assert.equal(board.more,false);assert.equal(board.mine.rank,104);assert.equal(board.leaders[0].score,200);assert.equal(board.leaders[2].score,198);
  const week=weekStart(now),prior=utcDay(Date.parse(week+'T00:00:00Z')-86400000);
  for(const [id,day,score] of [['d-a',week,10],['d-b',today(),7],['d-old',prior,99]]){
   // On Monday only one of today's rows is needed; a formal attempt is unique per day.
@@ -90,4 +90,11 @@ test('Top 100 pagination keeps own rank beyond the page and historical weekly su
 test('disabled ranking does not break ordinary account play and challenge input ignores advantages',async()=>{
  const f=await fixture();f.e.RANKING_READY='0';await f.command({type:'start',mode:'classic'});const shot=await f.shot();await f.command({type:'settle',shot,...hit});assert.equal(f.replays,0);assert.equal(f.state().round.score,2);assert.equal((await f.raw({type:'challenge-start',replaceRound:true})).status,400);f.sql.close();
  const time=Date.now();let p=applyCommand(newProgress(time),{type:'age',value:'accepted'},'age',time);p=applyCommand(p,{type:'challenge-start'},'daily',time);p=applyCommand(p,{type:'throw',shot:'fair',input:{x:.1,power:.3,ringScale:3,vendorMotion:{from:.42,to:-.42}}},'throw',time);assert.deepEqual(p.round.pendingThrow.vendorMotion,{from:0,to:0});assert.equal(p.round.pendingThrow.ringScale,undefined);assert.equal(p.round.pendingThrow.experience,2);assert.equal(p.round.pendingThrow.catchRule,3);
+});
+
+test('podium displays real leading players, keeps shared ranks and labels vacant places',()=>{
+ const first={player:'a',nickname:'Test <Panda>',country:'CN',avatar:'bamboo-panda',score:123,hits:5,throws:20,hardHits:1,rank:1,state:'complete'};
+ const second={...first,player:'b',nickname:'Test Tiger',country:'US',score:123};
+ const html=RankingPodium([first,second],'a');assert.equal((html.match(/class="podium-card/g)||[]).length,3);assert.equal((html.match(/RANK #1/g)||[]).length,2);assert(!html.includes('RANK #2'));assert(html.includes('Open place'));assert(html.includes('Test &lt;Panda&gt;'));assert(html.includes('/assets/flags/cn.svg'));assert(html.includes('podium-you'));
+ const empty=RankingPodium([]);assert.equal((empty.match(/No score yet/g)||[]).length,3);assert(!empty.includes('podium-score'));assert(!empty.includes('podium-you'));
 });

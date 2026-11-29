@@ -7,7 +7,7 @@ export const RANK_AVATARS=['bamboo-panda','fortune-pig','jade-rabbit','market-la
 export type RankingPeriod='total'|'daily'|'weekly';
 export interface RankingProfile {nickname:string;country:string;avatar:string;listed:boolean}
 export interface RankingEntry {player:string;nickname:string;country:string;avatar:string;score:number;hits:number;throws:number;hardHits:number;rank:number;state:string}
-export interface RankingData {period:RankingPeriod;day:string;week:string;country:string;entries:RankingEntry[];players:number;offset:number;more:boolean;mine:RankingEntry|null;gap:number|null;profile:RankingProfile|null;authenticated:boolean;enabled:boolean;cutoff:number;challenge:{available:boolean;active:boolean;started:boolean;score:number;throws:number}|null}
+export interface RankingData {period:RankingPeriod;day:string;week:string;country:string;entries:RankingEntry[];leaders?:RankingEntry[];players:number;offset:number;more:boolean;mine:RankingEntry|null;gap:number|null;profile:RankingProfile|null;authenticated:boolean;enabled:boolean;cutoff:number;challenge:{available:boolean;active:boolean;started:boolean;score:number;throws:number}|null}
 export const weekStart=(time:number)=>{const d=new Date(time);d.setUTCHours(0,0,0,0);d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return d.toISOString().slice(0,10);};
 export function publicNickname(value:unknown):string|null{
  if(typeof value!=='string')return null;const name=value.normalize('NFKC').trim().replace(/\s+/g,' ');

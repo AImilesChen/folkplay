@@ -6,6 +6,10 @@ Classic totals include new server-verified rounds started after joining. Existin
 
 Daily challenges provide 20 dedicated rings, one formal attempt per account per UTC day. Preparing or viewing the challenge does not consume it. The first accepted throw does. The server fixes the current v11 layout/physics, normal ring size and stationary vendor. Only base points count, with at most five scored vendor head catches. No Classic task progress or Classic lifetime points. Players have 15 minutes from the first accepted throw, even across midnight. Unthrown rings are misses. Accepted results persist on early leave or timeout. Daily standings finalize at 00:15 UTC the following day; weekly standings sum Monday–Sunday and finalize Monday at 00:15 UTC. Ties use points, accuracy, high-value catches, then shared rank for exact ties.
 
+## Public board presentation
+
+The first three displayed players appear in an honours section, with the leading player centred and raised, followed by the remaining players in the normal table. Cards show the real rank, selected game avatar, country flag and verified score. Shared ranks remain shared; visual placement never invents a second- or third-place rank. The API returns the leading three separately so they remain correct on later pages and after country/period filtering. Vacant cards and places through the tenth displayed position are explicitly labelled open, without fabricated players or scores. Joining and profile editing sit below the public board.
+
 ## Build and migration
 
 1. `npm ci` then `npm run build:production`. Prebuild generates the pinned Rapier Worker adapter and local country flag assets. Generated files are ignored by Git; dependencies and generator source are committed.

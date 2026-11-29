@@ -7,3 +7,63 @@ body[data-route="/daily-challenge/"] .stall-menu-dock,body[data-route="/daily-ch
 .daily-challenge-banner h1{font-size:20px;margin:0}.daily-challenge-banner strong{font-size:13px;margin-left:12px;color:#ffe2a1}
 .rank-result-link{display:grid;gap:8px;margin-top:16px}.rank-result-link span{font-size:12px;line-height:1.5}
 @media(max-width:700px){.daily-challenge-banner{flex-wrap:wrap;padding:10px}.daily-challenge-banner span{font-size:12px}.daily-challenge-banner .button{padding:8px 14px}.daily-challenge-banner a{font-size:12px}}
+/* Honour cards: one visual group, with the leader in the centre on every screen. */
+.leaderboard-page .rank-hero{padding-top:30px;padding-bottom:22px;gap:24px}
+.leaderboard-page .rank-hero h1{font-size:clamp(32px,4vw,49px);line-height:1.08;margin:8px 0 12px}
+.leaderboard-page .rank-hero h1 em{display:inline}
+.leaderboard-page .rank-hero-trophy{width:100px;height:100px;flex-shrink:0}
+.leaderboard-page .rank-hero-trophy svg{width:57px;height:57px}
+.leaderboard-page .rank-hero-trophy span{font-size:8px}
+.rank-topline a:first-of-type{margin-left:auto}
+.rank-topline a{white-space:nowrap}
+.rank-honours{padding:6px 26px 24px;background:linear-gradient(180deg,#fff9ed,#f9edd5)}
+.rank-honours>header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin:0 0 18px}
+.rank-honours h3{font-size:24px;margin:4px 0 0}
+.rank-honours>header>span{color:#7c684d;font-size:12px;text-align:right}
+.rank-podium{list-style:none;display:grid;grid-template-columns:1fr 1.12fr 1fr;align-items:end;gap:16px;padding:16px 0 0;margin:0}
+.podium-card{--podium-line:#c9a765;--podium-deep:#714218;--podium-wash:#f6dfab;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;text-align:center;min-width:0;min-height:298px;padding:19px 14px 20px;border:1px solid var(--podium-line);border-radius:16px 16px 10px 10px;background:radial-gradient(ellipse at 50% 20%,#fffdf5b3,transparent 62%),linear-gradient(150deg,#fff8e7,var(--podium-wash));box-shadow:inset 0 0 0 4px #fff9e480,0 5px 12px #5e36120b;color:#3c2b1c;overflow-wrap:anywhere}
+.podium-card:before{content:"";position:absolute;inset:6px;border:1px solid #ffffff78;border-radius:11px 11px 6px 6px;pointer-events:none}
+.podium-slot-1{grid-column:2;grid-row:1;min-height:331px;border-top:4px solid #b17b22;box-shadow:inset 0 0 0 4px #fff9e480,0 7px 19px #82551e16}
+.podium-slot-2{grid-column:1;grid-row:1}
+.podium-slot-3{grid-column:3;grid-row:1}
+.podium-silver{--podium-line:#aab5b9;--podium-deep:#4e626d;--podium-wash:#e0e6e7}
+.podium-bronze{--podium-line:#c08c66;--podium-deep:#7e492b;--podium-wash:#f1d1b6}
+.podium-place{font:800 11px/1.4 var(--font-ui);letter-spacing:.12em;color:var(--podium-deep)}
+.podium-award{color:var(--podium-line);width:100px;height:100px;margin:5px 0 0;filter:drop-shadow(0 4px 3px #4f310b1a);flex-shrink:0}
+.podium-slot-1 .podium-award{width:118px;height:118px;margin-top:7px}
+.podium-avatar{object-fit:contain;border:3px solid #fff9e8;border-radius:50%;background:#fff9e5;box-shadow:0 0 0 1px var(--podium-line);width:54px;height:54px;margin-top:-4px;z-index:1}
+.podium-slot-1 .podium-avatar{width:60px;height:60px}
+.podium-name{font-size:16px;line-height:1.3;margin:10px 0 5px;min-height:21px;width:100%}
+.podium-country{display:flex;align-items:center;justify-content:center;gap:5px;font-size:12px;line-height:1.35;color:#6a5945;min-height:20px;max-width:100%}
+.podium-country>span{min-width:0}
+.podium-country .rank-flag{width:18px!important;height:14px!important}
+.podium-score{font-size:29px;line-height:1.2;font-weight:800;color:var(--podium-deep);margin-top:10px;font-variant-numeric:tabular-nums}
+.podium-score small{font:500 12px var(--font-ui);margin-left:4px}
+.podium-slot-1 .podium-score{font-size:34px}
+.podium-you{outline:2px solid #92271f;outline-offset:3px}
+.podium-open-ring{width:48px;height:29px;border:3px solid var(--podium-line);border-radius:50%;margin:13px 0 8px;box-shadow:0 2px 0 #fff8}
+.podium-slot-1 .podium-open-ring{width:53px;height:32px}
+.podium-open .podium-name{color:var(--podium-deep)}
+.podium-no-score{color:#7a654a;font-size:13px;margin-top:12px}
+.rank-list-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px 26px 13px;border-top:1px solid #dfcaa6}
+.rank-list-heading h3{font-size:21px;margin:0}
+.rank-list-heading>span{font-size:12px;color:#816944;text-align:right}
+.rank-open-row{color:#8a7659;background:#fffaf1}
+.rank-open-row th{font-weight:500!important}
+.rank-open-row .rank-player small{display:block;font-size:11px;font-weight:400;margin-top:2px;color:#927e62}
+.rank-open-avatar{display:inline-block;width:36px;height:36px;border-radius:50%;border:1px dashed #d5be96;background:radial-gradient(circle,#f5e8ce 32%,transparent 33%);flex-shrink:0}
+.rank-open-row .rank-hits{font-size:12px;color:#907b60}
+.rank-empty-invite{padding:0 26px 24px;background:#f9edd5;text-align:center}
+.rank-empty-invite h3{font-size:22px;margin:0 0 5px}
+.rank-empty-invite p{font-size:13px;margin:0 0 13px}
+.rank-empty-invite .rank-primary{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:10px 16px;font-size:13px}
+.rank-personal{margin-top:20px;scroll-margin-top:90px}
+@media(max-width:700px){
+ .rank-honours{padding:4px 15px 19px}.rank-honours>header{gap:12px;margin-bottom:12px}.rank-honours h3{font-size:22px}.rank-honours .rank-kicker{font-size:9px;letter-spacing:.1em}.rank-honours>header>span{font-size:11px;max-width:100px}
+ .rank-podium{gap:9px;padding-top:10px}.podium-card{padding:15px 9px;min-height:278px;border-radius:12px 12px 8px 8px}.podium-slot-1{min-height:305px}.podium-place{font-size:10px;letter-spacing:.05em}.podium-award{width:75px;height:75px}.podium-slot-1 .podium-award{width:91px;height:91px}.podium-avatar{width:46px;height:46px}.podium-slot-1 .podium-avatar{width:50px;height:50px}.podium-name{font-size:14px;margin-top:9px}.podium-country{font-size:11px;gap:4px;flex-wrap:wrap}.podium-score{font-size:24px}.podium-slot-1 .podium-score{font-size:28px}.podium-score small{font-size:11px}.podium-no-score{font-size:12px}.podium-open .podium-country{max-width:85px}
+ .rank-list-heading{padding:17px 16px 11px}.rank-list-heading h3{font-size:20px}.rank-list-heading>span{font-size:11px}.rank-empty-invite{padding:0 18px 21px}.rank-empty-invite h3{font-size:21px}.rank-empty-invite p{font-size:12px}
+}
+@media(max-width:420px){
+ .leaderboard-page .rank-hero{padding-top:24px;padding-bottom:16px}.leaderboard-page .rank-hero h1{font-size:32px}.leaderboard-page .rank-hero-trophy{display:none}.rank-topline{gap:8px}.rank-topline>span{flex-basis:100%}.rank-topline a:first-of-type{margin-left:0;margin-right:auto}.rank-board{margin-top:18px}
+ .rank-honours{padding-left:10px;padding-right:10px}.rank-honours .rank-kicker{display:none}.rank-honours>header>span{max-width:90px}.rank-podium{gap:6px;grid-template-columns:1fr 1.08fr 1fr}.podium-card{padding:13px 6px;min-height:271px}.podium-slot-1{min-height:295px}.podium-award{width:63px;height:68px}.podium-slot-1 .podium-award{width:80px;height:84px}.podium-name{font-size:13px}.podium-avatar{width:42px;height:42px}.podium-slot-1 .podium-avatar{width:47px;height:47px}.podium-country{font-size:11px}.podium-open-ring{width:40px;height:25px}.podium-slot-1 .podium-open-ring{width:45px;height:28px}.rank-open-avatar{width:28px;height:28px}.rank-open-row .rank-player small{font-size:10px}.rank-open-row .rank-hits{font-size:11px}
+}
