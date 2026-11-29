@@ -56,7 +56,8 @@ export function validProgress(v:unknown):v is Progress {
  if(s.version!==1||!integer(s.revision)||!['unknown','accepted','denied'].includes(s.age)||!integer(s.coins)||!integer(s.inventory)||!validSettings(s.settings))return false;
  if(!s.daily||!/^\d{4}-\d{2}-\d{2}$/.test(s.daily.day)||!integer(s.daily.throws)||!integer(s.daily.rounds)||typeof s.daily.loginClaimed!=='boolean'||!Array.isArray(s.daily.missions)||!s.daily.missions.every(x=>RULES.coins.missions.some(m=>m.id===x)))return false;
  if((s.daily.shareStarted!==undefined&&typeof s.daily.shareStarted!=='boolean')||(s.daily.shareClaimed!==undefined&&typeof s.daily.shareClaimed!=='boolean')||(s.daily.shareClaimed&&!s.daily.shareStarted))return false;
- if(s.daily.loginCoinsGranted!==undefined&&(![50,100].includes(s.daily.loginCoinsGranted)||!s.daily.loginClaimed))return false;
+ // Preserve the former 100-coin grants when loading historical progress.
+ if(s.daily.loginCoinsGranted!==undefined&&(![RULES.coins.dailyLoginFree,100,RULES.coins.dailyLoginVipTotal].includes(s.daily.loginCoinsGranted)||!s.daily.loginClaimed))return false;
  if(!s.collection||typeof s.collection!=='object'||Array.isArray(s.collection)||!Object.entries(s.collection).every(([id,n])=>!!productById(id)&&integer(n)))return false;
  if(!Array.isArray(s.receipts)||s.receipts.length>100||!s.receipts.every(r=>r&&typeof r.id==='string'&&r.id.length<=120&&typeof r.fingerprint==='string'&&typeof r.kind==='string'&&integer(r.at)))return false;
  if(s.previewCreditGranted!==undefined&&typeof s.previewCreditGranted!=='boolean')return false;
@@ -98,7 +99,7 @@ export function applyCommand(previous:Progress,cmd:Command,id:string,time:number
   s.coins-=pack.coins;s.inventory+=pack.rings;break;
  }
  case 'login':{
-  if(![50,100].includes(dailyLoginCoins))throw new DomainError('invalid','Invalid check-in entitlement.');
+  if(dailyLoginCoins!==RULES.coins.dailyLoginFree&&dailyLoginCoins!==RULES.coins.dailyLoginVipTotal)throw new DomainError('invalid','Invalid check-in entitlement.');
   const granted=s.daily.loginCoinsGranted??(s.daily.loginClaimed?50:0),difference=dailyLoginCoins-granted;
   if(difference<=0)throw new DomainError('claimed','Your login coins have already been claimed for this UTC day.');
   s.daily.loginClaimed=true;s.daily.loginCoinsGranted=dailyLoginCoins;s.coins+=difference;break;

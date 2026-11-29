@@ -10,8 +10,8 @@ export default {
     "newPlayer": 100,
     "dailyLoginFree": 50,
     "dailyShare": 30,
-    "dailyLoginVipTotal": 100,
-    "upgradeAfterFreeClaimTopUp": 50,
+    "dailyLoginVipTotal": 150,
+    "upgradeAfterFreeClaimTopUp": 100,
     "missions": [
       {
         "id": "throws-10",

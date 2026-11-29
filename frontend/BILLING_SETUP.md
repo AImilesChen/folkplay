@@ -6,7 +6,7 @@ The implementation uses Stripe-hosted Checkout and the Customer Portal, REST API
 
 | Environment variable | Stripe price | Currency | Recurrence | Entitlement |
 | --- | --- | --- | --- | --- |
-| STRIPE_PRICE_VIP_MONTHLY | 499 cents | USD | Monthly, interval_count=1 | Total daily check-in 100 coins while paid access remains valid |
+| STRIPE_PRICE_VIP_MONTHLY | 499 cents | USD | Monthly, interval_count=1 | FolkPlay Plus: free daily 50 + 100 extra = 150 coins per claimed UTC day |
 | STRIPE_PRICE_COINS_300 | 199 cents | USD | One time | 300 coins |
 | STRIPE_PRICE_COINS_900 | 499 cents | USD | One time | 900 coins |
 | STRIPE_PRICE_COINS_2000 | 999 cents | USD | One time | 2,000 coins |
@@ -52,7 +52,7 @@ For real Stripe test-mode acceptance, use an isolated preview Worker and isolate
 
 Guest imports remain one-time promotional play resources. Imported VIP flags and elevated daily grants are stripped. Paid rights are created only by verified Stripe records; imports cannot create purchase ledger entries. The UI shows one combined coin balance. Historical legitimate guest coins are preserved.
 
-VIP: 100 coins per claimed UTC day, including the free 50. Upgrade after a free claim grants only the remaining 50. Repeated login/rebuy/renewal on the same day cannot re-grant the daily amount. Missed days do not accumulate. Membership ends according to verified paid invoice periods; a failed renewal does not extend it. Normal cancellation preserves the paid period. This release sells daily coins only; unimplemented booth refreshes, ad removal and cosmetics are not promised.
+FolkPlay Plus: 150 coins per claimed UTC day: the same free 50 plus an extra 100. Upgrade after a free claim grants the remaining 100. Task/share rewards remain available, up to 230 coins per day in total. Historical 100-coin daily grants remain readable and receive only the 50-coin difference under the corrected entitlement. Repeated login/rebuy/renewal on the same day cannot re-grant the daily amount. Missed days do not accumulate. Membership ends according to verified paid invoice periods; a failed renewal does not extend it. Normal cancellation preserves the paid period. This release sells daily coins only; unimplemented booth refreshes, ad removal and cosmetics are not promised.
 
 Coin pack refunds revoke the corresponding proportion of the refunded order’s unspent purchased coins once. Promotional coins are spent first, then paid grants in purchase order; refunds do not remove subsequently earned free rewards. There is no negative balance or automatic deletion of scores/collections. A full VIP invoice refund removes that invoice's paid period. Refunds do not themselves cancel future subscription renewals: support must separately cancel when required by the agreed resolution. Partial VIP refunds require a support-reviewed entitlement decision. The deployed policy must match the actually approved handling before enabling live purchases.
 
@@ -66,3 +66,5 @@ Coin pack refunds revoke the corresponding proportion of the refunded order’s 
 6. Enable live mode only with explicit production activation authorization. Do not make a real charge to test.
 
 Rollback: set `STRIPE_MODE=disabled` to stop new checkout creation. Preserve orders and account records; do not drop billing tables. Keep a functioning webhook reconciliation path during an incident rather than discarding paid events. Refund/renewal reconciliation must continue under the appropriate mode once connectivity is restored.
+
+2026-11-29 correction: public membership name is FolkPlay Plus. The stable internal product ID `vip-monthly`, price environment variable, and stored membership fields are retained for order compatibility; they do not represent a second plan. USD 4.99 monthly is unchanged. Production purchases remain disabled.

@@ -3,7 +3,6 @@ import {availableRings} from './ring-balance.js';
 import {HomeEditorial,GuideEditorial} from './editorial.js';
 import CONFIG from './runtime-config.js';
 import { CATALOG } from './catalog.js';
-import { dailyAt } from './model.js';
 import type {Progress,Round} from './model.js';
 import {scoreBookFor,settledCount,SCORE_MODES} from './score-book.js';
 import {RULES} from './rules.js';
@@ -105,8 +104,8 @@ export function ScoreHistory(s:Progress):string {
 }
 export const FAQ=()=>`<div class="faq" id="faq"><details open><summary>How do I start playing?</summary><p>Classic Toss is selected by default and uses 20 rings per round; exchange 20 coins for 20 rings or 60 coins for 100 rings. Each special mode costs 100 virtual coins to start. The stall has 40 prize positions featuring 30 figurine designs and a moving stallholder.</p></details><details><summary>Do I need an account?</summary><p>Play as a guest, or log in with Google to save across devices. Guest records stay in this browser. First login imports guest progress only when the account has no cloud record.</p></details><details><summary>Are the figurines real prizes?</summary><p>They are virtual collectibles. There are no physical prizes, cash payouts or item cash-outs.</p></details><details><summary>How do coins turn into rings?</summary><p>Exchange 20 coins for 20 rings, or 60 coins for 100 rings. A Classic Toss round uses 20 of your available rings without another coin charge.</p></details>`;
 export function DailyRewardStrip(s:Progress):string {
- const claimed=dailyAt(s,Date.now()).loginClaimed;
- return `<section class="reward-strip"><div><div class="eyebrow">A little more play</div><h2>Your daily coins</h2><p>${claimed?'Check-in claimed for this UTC day.':'50 check-in coins per UTC day.'} Earn up to 50 more from Classic Toss tasks, plus 30 for a self-confirmed social share.</p></div>${button('View daily rewards','daily','primary')}</section>`;
+ const checkin=dailyTasks(s)[0]!,claimed=checkin.claimed;
+ return `<section class="reward-strip"><div><div class="eyebrow">A little more play</div><h2>Your daily coins</h2><p>${claimed?'Check-in claimed for this UTC day.':`${checkin.coins} check-in coins ready to claim this UTC day.`} Earn up to 50 more from Classic Toss tasks, plus 30 for a self-confirmed social share.</p></div>${button('View daily rewards','daily','primary')}</section>`;
 }
 export function BelowGame(s:Progress):string {
  return HomeEditorial(DailyRewardStrip(s))+SiteFooter();

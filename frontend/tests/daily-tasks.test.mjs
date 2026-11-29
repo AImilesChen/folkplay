@@ -1,9 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {newProgress,applyCommand,validProgress} from '../.compiled/model.js';
-import {dailyTasks,DAILY_COIN_MAX,CLASSIC_COMPLETION} from '../.compiled/daily-tasks.js';
+import {dailyTasks,dailyCoinMax,DAILY_COIN_MAX,CLASSIC_COMPLETION} from '../.compiled/daily-tasks.js';
 import {ProgressStore} from '../.compiled/store.js';
-import {DailyTaskDock,ScoreResult} from '../.compiled/components.js';
+import {DailyTaskDock,ScoreResult,DailyRewardStrip} from '../.compiled/components.js';
 
 const now=Date.UTC(2026,10,28,12);let seq=0;
 const act=(s,cmd,time=now,id=`daily-${++seq}`)=>applyCommand(s,cmd,id,time);
@@ -85,4 +85,28 @@ test('claimed tasks remain visible with five distinct icons and no completed acc
  assert(!html.includes('<details'));assert(!html.includes('task-completed'));
  for(const id of ['checkin','throws-10','rounds-1','rounds-2','share'])assert(html.includes(`data-task-icon="${id}"`));
  assert(html.includes('data-action="share"'));assert(html.includes('data-action="toggle-tasks"'));
+});
+
+test('Plus daily entitlement resets at UTC midnight and returns to free when expired',()=>{
+ const start=Date.UTC(2026,10,28,23,59,59),next=start+2000;
+ let s=player();s.vipUntil=next+86400000;
+ s=applyCommand(s,{type:'login'},'plus-day-1',start,false,150);
+ assert.equal(s.coins,250);assert.equal(dailyTasks(s,start)[0].claimed,true);assert.equal(dailyCoinMax(s,start),230);
+ assert.equal(dailyTasks(s,next)[0].coins,150);
+ s=applyCommand(s,{type:'login'},'plus-day-2',next,false,150);assert.equal(s.coins,400);
+ const expired=next+86400000;assert.equal(dailyCoinMax(s,expired),130);assert.equal(dailyTasks(s,expired)[0].coins,50);
+});
+test('historical 100-coin claims load safely and receive only the remaining 50 under Plus',()=>{
+ let s=player();s.vipUntil=now+86400000;s.daily.loginClaimed=true;s.daily.loginCoinsGranted=100;s.coins=200;
+ assert.equal(validProgress(s),true);assert.equal(dailyTasks(s,now)[0].coins,50);
+ s=applyCommand(s,{type:'login'},'plus-legacy-topup',now,false,150);assert.equal(s.coins,250);assert.equal(validProgress(s),true);
+ assert.throws(()=>applyCommand(s,{type:'login'},'plus-legacy-again',now,false,150),/already/);
+});
+
+test('the home reward strip shows the remaining Plus bonus instead of a false claimed state',()=>{
+ const current=Date.now();let s=applyCommand(newProgress(current),{type:"age",value:"accepted"},"strip-age",current);s.vipUntil=current+86400000;
+ s.daily.loginClaimed=true;s.daily.loginCoinsGranted=50;
+ assert.match(DailyRewardStrip(s),/100 check-in coins ready/);
+ s=applyCommand(s,{type:'login'},'strip-plus-claim',current,false,150);
+ assert.match(DailyRewardStrip(s),/Check-in claimed for this UTC day/);
 });

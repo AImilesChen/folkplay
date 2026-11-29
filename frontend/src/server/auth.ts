@@ -3,6 +3,7 @@ import type {JWTPayload} from 'jose';
 import {applyCommand,DomainError,newProgress,validProgress} from '../model.js';
 import type {Command,Progress} from '../model.js';
 import {membership} from './membership.js';
+import {RULES} from '../rules.js';
 
 export interface Statement {bind(...values:unknown[]):Statement;first<T=Record<string,unknown>>():Promise<T|null>;all?<T=Record<string,unknown>>():Promise<{results:T[]}>;run():Promise<{meta:{changes:number}}>}
 export interface AuthEnv {AUTH_DB?:{prepare(sql:string):Statement;batch?(statements:Statement[]):Promise<unknown[]>};GOOGLE_CLIENT_ID?:string;GOOGLE_CLIENT_SECRET?:string;BILLING_READY?:string}
@@ -107,7 +108,7 @@ export async function handleAuth(req:Request,env:AuthEnv,deps:{fetch?:typeof fet
    if(current.receipts.some(r=>r.id===id)){applyCommand(current,cmd,id,now);return reply({progress:current});}
    if(input.revision!==current.revision)return reply({code:'conflict',error:'Progress changed on another device. The latest cloud record has been loaded.',progress:current},409);
    const vip=cmd.type==='login'?(await membership(env,user.id,now)).active:false;
-   const next=applyCommand(current,cmd,id,now,false,vip?100:50);if(!validProgress(next)||JSON.stringify(next).length>400000)return reply({code:'invalid',error:'The game action could not be saved.'},400);
+   const next=applyCommand(current,cmd,id,now,false,vip?RULES.coins.dailyLoginVipTotal:RULES.coins.dailyLoginFree);if(!validProgress(next)||JSON.stringify(next).length>400000)return reply({code:'invalid',error:'The game action could not be saved.'},400);
    const save=db.prepare('UPDATE account_users SET progress=?,revision=?,updated=? WHERE id=? AND revision=?').bind(JSON.stringify(next),next.revision,now,user.id,current.revision);
    let saved:{meta:{changes:number}};
    if(env.BILLING_READY==='1'&&db.batch&&next.coins<current.coins){

@@ -4,7 +4,7 @@ import {RULES} from './rules.js';
 
 export const CLASSIC_COMPLETION='Throw all 20 Classic Toss rings and wait for the final result. Misses count; ending early does not.';
 export const DAILY_COIN_MAX=RULES.coins.dailyLoginFree+RULES.coins.missionDailyMax+RULES.coins.dailyShare;
-export const dailyLoginEntitlement=(s:Progress,time=Date.now())=>(s.vipUntil||0)>time?100:50;
+export const dailyLoginEntitlement=(s:Progress,time=Date.now())=>(s.vipUntil||0)>time?RULES.coins.dailyLoginVipTotal:RULES.coins.dailyLoginFree;
 export const dailyCoinMax=(s:Progress,time=Date.now())=>dailyLoginEntitlement(s,time)+RULES.coins.missionDailyMax+RULES.coins.dailyShare;
 export const GAME_SHARE={title:'TAOQUAN · FolkPlay',text:'Try TAOQUAN, a Chinese night-market ring-toss game on FolkPlay.',url:'https://folkplay.org/'};
 export interface DailyTask {id:string;title:string;coins:number;count:number;goal:number;claimed:boolean;ready:boolean;action:string;icon:'checkin'|'ring'|'trophy'|'share'}
