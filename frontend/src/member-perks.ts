@@ -7,12 +7,15 @@ export const FRAME_NAMES:Record<AvatarFrame,string>={none:'No frame',lantern:'La
 export const memberActive=(s:Progress,time=Date.now())=>(s.vipUntil||0)>time;
 export function loyaltyStatus(s:Progress,time=Date.now(),member=memberActive(s,time)){
  const day=new Date(time).toISOString().slice(0,10),yesterday=new Date(time-86400000).toISOString().slice(0,10),saved=s.checkin;
- const same=!!saved&&saved.lastDay===day,continued=!!saved&&saved.lastDay===yesterday;
- const days=same?saved.days:continued&&saved.days<7?saved.days:0;
- const bonus=member?RULES.coins.weeklyExtraVipProvisional:RULES.coins.weeklyExtraFree;
- const ready=same&&days===7?Math.max(0,bonus-saved.bonusGranted):0;
- return {days,bonus,ready,same,nextDays:same?days:days+1};
+ const schedule=RULES.coins.dailyCheckinFree.map(value=>value+(member?RULES.coins.dailyCheckinVipExtra:0));
+ const same=!!saved&&saved.lastDay===day,continued=!!saved&&saved.lastDay===yesterday&&saved.days<7;
+ const days=same?saved.days:continued?saved.days:0,nextDays=same?days:days+1;
+ const amount=schedule[nextDays-1]!,granted=same?saved.bonusGranted:0;
+ // Legacy day-seven lump rewards stay credited; never pay them again or remove coins.
+ const cycleGranted=(same||continued)?saved?.rewardVersion===2?saved.cycleGranted||0:same&&saved?.days===7?saved.bonusGranted:0:0;
+ return {days,nextDays,amount,schedule,bonus:schedule.reduce((a,b)=>a+b,0),ready:Math.max(0,amount-granted),same,cycleGranted,claimed:same&&granted>=amount};
 }
+
 export function refreshAllowance(s:Progress,time=Date.now()){
  const used=s.daily.day===new Date(time).toISOString().slice(0,10)?s.daily.freeRefreshesUsed||0:0;
  const free=memberActive(s,time)?Math.max(0,RULES.refresh.vipFreePerUtcDay-used):0;

@@ -21,12 +21,13 @@ export interface Round { boothSeed?:number; challenge?:ChallengeMeta; id:string;
 export interface Daily { day:string; loginClaimed:boolean; throws:number; rounds:number; missions:string[];shareStarted?:boolean;shareClaimed?:boolean;loginCoinsGranted?:number;freeRefreshesUsed?:number }
 export interface Receipt { id:string; fingerprint:string; kind:string; at:number }
 export interface SpecialBest {score:number;rings:number;elapsedMs:number}
-export interface Progress { checkin?:{lastDay:string;days:number;bonusGranted:number};boothSeed?:number;avatarFrame?:AvatarFrame; version:1; revision:number; age:Age; coins:number; inventory:number; round:Round|null; collection:Record<string,number>; daily:Daily; settings:Settings; receipts:Receipt[];scoreBook?:ScoreBook;previewCreditGranted?:boolean;vipUntil?:number;specialBests?:Partial<Record<'clear'|'shower'|'magic',SpecialBest>> }
+export interface Progress { checkin?:{lastDay:string;days:number;bonusGranted:number;rewardVersion?:2;cycleGranted?:number};boothSeed?:number;avatarFrame?:AvatarFrame; version:1; revision:number; age:Age; coins:number; inventory:number; round:Round|null; collection:Record<string,number>; daily:Daily; settings:Settings; receipts:Receipt[];scoreBook?:ScoreBook;previewCreditGranted?:boolean;vipUntil?:number;specialBests?:Partial<Record<'clear'|'shower'|'magic',SpecialBest>> }
 export type Command =
  | {type:'preview-credit';initial?:boolean}
  | {type:'age'; value:'accepted'|'denied'}
  | {type:'exchange'; pack:'rings-20'|'rings-100'}
  | {type:'login'}
+ | {type:'check-in'}
  | {type:'refresh-booth';expectedCost?:number}
  | {type:'avatar-frame';frame:AvatarFrame}
  | {type:'share-start'}
@@ -72,7 +73,11 @@ export function validProgress(v:unknown):v is Progress {
  if(s.boothSeed!==undefined&&!validBoothSeed(s.boothSeed))return false;
  if(s.avatarFrame!==undefined&&!validFrame(s.avatarFrame))return false;
  if(s.daily.freeRefreshesUsed!==undefined&&(!integer(s.daily.freeRefreshesUsed)||s.daily.freeRefreshesUsed>RULES.refresh.vipFreePerUtcDay))return false;
- if(s.checkin&&(!/^\d{4}-\d{2}-\d{2}$/.test(s.checkin.lastDay)||!integer(s.checkin.days)||s.checkin.days<1||s.checkin.days>7||![0,RULES.coins.weeklyExtraFree,RULES.coins.weeklyExtraVipProvisional].includes(s.checkin.bonusGranted)||(s.checkin.days<7&&s.checkin.bonusGranted!==0)))return false;
+ if(s.checkin){const c=s.checkin;if(!/^\d{4}-\d{2}-\d{2}$/.test(c.lastDay)||!integer(c.days)||c.days<1||c.days>7||!integer(c.bonusGranted))return false;
+  if(c.rewardVersion===undefined){if(![0,150,200].includes(c.bonusGranted)||(c.days<7&&c.bonusGranted!==0))return false;}
+  else if(c.rewardVersion!==2||!integer(c.cycleGranted)||c.cycleGranted<c.bonusGranted||c.cycleGranted>220)return false;
+ }
+
  if(s.scoreBook!==undefined&&!validScoreBook(s.scoreBook))return false;
  if(s.specialBests&&(!Object.entries(s.specialBests).every(([mode,b])=>isSpecial(mode)&&b&&integer(b.score)&&integer(b.rings)&&integer(b.elapsedMs))))return false;
  const r=s.round;if(r===null)return true;
@@ -112,12 +117,16 @@ export function applyCommand(previous:Progress,cmd:Command,id:string,time:number
   s.coins-=pack.coins;s.inventory+=pack.rings;break;
  }
  case 'login':{
-  if(dailyLoginCoins!==RULES.coins.dailyLoginFree&&dailyLoginCoins!==RULES.coins.dailyLoginVipTotal)throw new DomainError('invalid','Invalid check-in entitlement.');
-  const loyalty=loyaltyStatus(s,time,perks.member===true),granted=s.daily.loginCoinsGranted??(s.daily.loginClaimed?50:0),difference=Math.max(0,dailyLoginCoins-granted);
-  if(!difference&&!loyalty.ready)throw new DomainError('claimed','Your login coins have already been claimed for this UTC day.');
-  if(!loyalty.same)s.checkin={lastDay:utcDay(time),days:loyalty.nextDays,bonusGranted:0};
-  const bonus=s.checkin!.days===7?Math.max(0,loyalty.bonus-s.checkin!.bonusGranted):0;
-  s.checkin!.bonusGranted+=bonus;s.daily.loginClaimed=true;s.daily.loginCoinsGranted=Math.max(granted,dailyLoginCoins);s.coins+=difference+bonus;break;
+  if(dailyLoginCoins!==RULES.coins.dailyLoginFree&&dailyLoginCoins!==RULES.coins.dailyLoginVipTotal)throw new DomainError('invalid','Invalid login entitlement.');
+  const granted=s.daily.loginCoinsGranted??(s.daily.loginClaimed?50:0),difference=Math.max(0,dailyLoginCoins-granted);
+  if(!difference)throw new DomainError('claimed','Your login coins have already been claimed for this UTC day.');
+  s.daily.loginClaimed=true;s.daily.loginCoinsGranted=Math.max(granted,dailyLoginCoins);s.coins+=difference;break;
+ }
+ case 'check-in':{
+  const loyalty=loyaltyStatus(s,time,perks.member===true);
+  if(!loyalty.ready)throw new DomainError('claimed','Your check-in coins have already been claimed for this UTC day.');
+  s.checkin={lastDay:utcDay(time),days:loyalty.nextDays,bonusGranted:(loyalty.same?s.checkin!.bonusGranted:0)+loyalty.ready,rewardVersion:2,cycleGranted:loyalty.cycleGranted+loyalty.ready};
+  s.coins+=loyalty.ready;break;
  }
  case 'avatar-frame':{
   if(!validFrame(cmd.frame))throw new DomainError('invalid','Choose an available avatar frame.');

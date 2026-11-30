@@ -12,7 +12,7 @@ const headers={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofo
 const json=(value:unknown,status=200)=>Response.json(value,{status,headers});
 export function coinActivityWrites(env:AuthEnv,userId:string,current:Progress,next:Progress,cmd:Command,id:string,now:number):Statement[]{
  if(env.ACCOUNT_CENTER_READY!=='1'||!env.AUTH_DB?.batch||current.coins===next.coins)return [];
- const kind=cmd.type==='exchange'?'ring-exchange':cmd.type==='login'?'daily-check-in':cmd.type==='mission'?'daily-task':cmd.type==='share-claim'?'social-share':cmd.type==='start'?'round-entry':cmd.type;
+ const kind=cmd.type==='exchange'?'ring-exchange':cmd.type==='login'?'daily-login':cmd.type==='check-in'?'progressive-check-in':cmd.type==='mission'?'daily-task':cmd.type==='share-claim'?'social-share':cmd.type==='start'?'round-entry':cmd.type;
  return [env.AUTH_DB.prepare('INSERT INTO coin_activity(user_id,operation,kind,delta_coins,coins_after,created) SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM account_users WHERE id=? AND revision=?) ON CONFLICT(user_id,operation) DO NOTHING').bind(userId,id,kind,next.coins-current.coins,next.coins,now,userId,current.revision)];
 }
 export async function handleAccountCenter(req:Request,env:AuthEnv):Promise<Response|null>{

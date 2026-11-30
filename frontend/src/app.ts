@@ -1,3 +1,4 @@
+import {CheckinCalendar} from './checkin-calendar.js';
 import {refreshAllowance} from './member-perks.js';
 import {AccountContent,AccountProfileForm,CoinActivityContent} from './account-page.js';
 import type {AccountTab} from './account-page.js';
@@ -327,8 +328,8 @@ function renderModal():void {
  if(modal==='coins-low'){panel('Not enough coins',`${balance()}<p>${escapeHTML(success||'Choose a pack or mode within your balance.')} Claim available daily rewards or return when more coins are available.</p>`,button('Daily rewards','daily','primary')+button('Back to the stall','close'));return;}
  if(modal==='daily'){
   const day=dailyAt(s,Date.now());
-  const tasks=dailyTasks(s).map(t=>`<div class="task-row"><div>${t.title}<small>${t.id==='checkin'?(t.claimed?'Claimed today':'Ready today'):t.id==='share'?'Post, return and self-confirm once today':`${t.count} / ${t.goal} ${t.id==='throws-10'?'valid throws':'completed'}`}</small></div>${button(t.claimed?'Claimed':t.id==='share'?`Share · +${t.coins}`:`Claim ${t.coins}`,t.action,'primary',disabled||t.claimed||(!t.ready&&t.id!=='share'))}</div>`).join('');
-  panel('Your daily coins',`<div class="eyebrow">UTC day ${day.day} · Up to ${dailyCoinMax(s)} coins</div>${tasks}<p class="safe-note">${CLASSIC_COMPLETION} Each reward can be claimed once per UTC day. Sharing is self-confirmed, without checking the social post.</p>${success?`<p class="inline-status" role="status">${escapeHTML(success)}</p>`:''}`,button(route==='/account/'?'Done':'Back to the stall','close','primary',disabled),true);return;
+  const tasks=dailyTasks(s).map(t=>`<div class="task-row"><div>${t.title}<small>${['login','checkin'].includes(t.id)?(t.claimed?'Claimed today':'Ready today'):t.id==='share'?'Post, return and self-confirm once today':`${t.count} / ${t.goal} ${t.id==='throws-10'?'valid throws':'completed'}`}</small></div>${button(t.claimed?'Claimed':t.id==='share'?`Share · +${t.coins}`:`Claim ${t.coins}`,t.action,'primary',disabled||t.claimed||(!t.ready&&t.id!=='share'))}</div>`).join('');
+  panel('Your daily coins',`<div class="eyebrow">UTC day ${day.day} · Up to ${dailyCoinMax(s)} coins</div>${CheckinCalendar(s)}${tasks}<p class="safe-note">${CLASSIC_COMPLETION} Each reward can be claimed once per UTC day. Sharing is self-confirmed, without checking the social post.</p>${success?`<p class="inline-status" role="status">${escapeHTML(success)}</p>`:''}`,button(route==='/account/'?'Done':'Back to the stall','close','primary',disabled),true);return;
  }
  if(modal==='share'){
   const day=dailyAt(s,Date.now()),claimed=!!day.shareClaimed,ready=!!shareFile&&!sharePreparing,locked=disabled||!ready||sharePublishing;
@@ -489,10 +490,11 @@ async function dispatch(action:string):Promise<void> {
   const offer=RULES.rings.packages.find(p=>p.id===classicPack)!;
   await transact({type:'exchange',pack:classicPack},()=>{if(route==='/account/'){success='';closeModal();toast(`${offer.rings} rings added to your available rings.`);}else{modal='classic-intro';success='';announce(`${offer.rings} rings added. Ready to start.`);}});return;
  }
- if(action==='inline-login'){if(await acceptGameAge())await transact({type:'login'},()=>{success='Check-in coins added.';announce(success);});return;}
+ if(action==='inline-login'){if(await acceptGameAge())await transact({type:'login'},()=>{success='Login coins added.';announce(success);});return;}
  if(action==='refresh-booth'){if(route==='/daily-challenge/'||state().round?.status==='active'){toast('Finish this round before refreshing. Daily challenges use a fixed booth.');return;}if(!requireAge())return;try{await engine.prepare('classic','');}catch{toast('Wait for the booth to finish loading. No coins were used.');return;}await transact({type:'refresh-booth',expectedCost:refreshAllowance(state()).cost},()=>toast('Booth refreshed. Current prizes have a new arrangement.'));return;}
  if(action.startsWith('avatar-frame:')){if(!accountUser){openModal('account');return;}await transact({type:'avatar-frame',frame:action.slice(13) as import('./member-perks.js').AvatarFrame},()=>toast('Avatar frame saved. Your account and leaderboard use this frame.'));return;}
- if(action==='claim-login'){const before=state().coins;if(requireAge())await transact({type:'login'},()=>{const coins=state().coins-before;success=coins+' check-in coins added.';analytics.event('daily_reward_claimed',{count:coins});if(modal)announce(success);else taskRewardFeedback(success);});return;}
+ if(action==='claim-checkin'){const before=state().coins;if(requireAge())await transact({type:'check-in'},()=>{success=(state().coins-before)+' check-in coins added.';analytics.event('daily_reward_claimed',{count:state().coins-before});if(modal)announce(success);else taskRewardFeedback(success);});return;}
+ if(action==='claim-login'){const before=state().coins;if(requireAge())await transact({type:'login'},()=>{const coins=state().coins-before;success=coins+' login coins added.';analytics.event('daily_reward_claimed',{count:coins});if(modal)announce(success);else taskRewardFeedback(success);});return;}
  if(action.startsWith('mission:')){if(requireAge())await transact({type:'mission',mission:action.slice(8)},()=>{success='Task reward added to your coins.';if(modal)announce(success);else taskRewardFeedback(success);});return;}
  if(action==='share'){if(requireAge('share')){shareCardUrl='';success='';openModal('share',action);}return;}
  if(action==='share-refresh'){if(requireAge('share'))void prepareShareImage();return;}

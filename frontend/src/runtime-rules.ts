@@ -28,8 +28,26 @@ export default {
     ],
     "missionDailyMax": 50,
     "weeklyExtraFree": 150,
-    "weeklyExtraVipProvisional": 200,
-    "weeklyDailyDistribution": null
+    "weeklyExtraVipProvisional": 220,
+    "weeklyDailyDistribution": [
+      5,
+      10,
+      15,
+      20,
+      25,
+      30,
+      45
+    ],
+    "dailyCheckinFree": [
+      5,
+      10,
+      15,
+      20,
+      25,
+      30,
+      45
+    ],
+    "dailyCheckinVipExtra": 10
   },
   "rings": {
     "packages": [

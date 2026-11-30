@@ -53,7 +53,7 @@ test('pricing distinguishes failed availability from closed sales and keeps retr
 });
 test('pricing lists implemented member benefits and excludes removed skin and ad promises',()=>{
  const html=PricingContent(newProgress());
- for(const text of ['200 bonus coins on day 7','3 free full-booth refreshes / day','10 original designs','150 bonus coins on day 7','10 exclusive avatar frames'])assert(html.includes(text),text);
+ for(const text of ['15 / 20 / 25 / 30 / 35 / 40 / 55 · 220 total','3 free full-booth refreshes / day','10 original designs','5 / 10 / 15 / 20 / 25 / 30 / 45 · 150 total','10 exclusive avatar frames'])assert(html.includes(text),text);
  assert(!html.includes('Planned'));assert(!html.includes('Skins, avatar'));assert(!html.includes('Ad removal when'));
 
 });

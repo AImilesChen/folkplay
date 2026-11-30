@@ -55,10 +55,10 @@ test('two tabs sharing a save cannot each collect the same daily sharing reward'
  assert.equal(results.filter(r=>r.status==='fulfilled').length,1);assert.equal(JSON.parse(value).coins,130);
 });
 
-test('five daily tasks grant 50 + 10 + 15 + 25 + 30; collection success is not required',()=>{
+test('six daily tasks separate 50 login + 5 check-in + 10 + 15 + 25 + 30; collection success is not required',()=>{
  let s=act(player(),{type:'exchange',pack:'rings-100'}),wallet=s.coins;
- s=act(s,{type:'login'});s=finish(s);s=act(s,{type:'mission',mission:'throws-10'});s=act(s,{type:'mission',mission:'rounds-1'});s=finish(s);s=act(s,{type:'mission',mission:'rounds-2'});s=share(s);
- assert.equal(DAILY_COIN_MAX,130);assert.equal(s.coins-wallet,130);assert.equal(s.daily.rounds,2);assert.equal(dailyTasks(s,now).length,5);assert(dailyTasks(s,now).every(t=>t.claimed));
+ s=act(act(s,{type:'login'}),{type:'check-in'});s=finish(s);s=act(s,{type:'mission',mission:'throws-10'});s=act(s,{type:'mission',mission:'rounds-1'});s=finish(s);s=act(s,{type:'mission',mission:'rounds-2'});s=share(s);
+ assert.equal(DAILY_COIN_MAX,130);assert.equal(s.coins-wallet,135);assert.equal(s.daily.rounds,2);assert.equal(dailyTasks(s,now).length,6);assert(dailyTasks(s,now).every(t=>t.claimed));
 });
 
 test('the twentieth launched ring does not complete a task until its final settlement',()=>{
@@ -71,19 +71,19 @@ test('the twentieth launched ring does not complete a task until its final settl
  assert(ScoreResult(s,s.round).includes('All 20 rings are settled'));
 });
 
-test('task dock keeps five actions but sends long rules to the readable guide',()=>{
- const html=DailyTaskDock(player());assert.equal((html.match(/data-task-id=/g)||[]).length,5);assert(html.includes('data-action="toggle-tasks"'));assert(html.includes('data-action="close-tasks"'));assert(!html.includes(CLASSIC_COMPLETION));assert(!html.includes('Rules & reset'));assert(html.includes('href="/how-to-play/#coins"'));assert(html.includes('Share on social media'));
+test('task dock keeps six actions but sends long rules to the readable guide',()=>{
+ const html=DailyTaskDock(player());assert.equal((html.match(/data-task-id=/g)||[]).length,6);assert(html.includes('data-action="toggle-tasks"'));assert(html.includes('data-action="close-tasks"'));assert(!html.includes(CLASSIC_COMPLETION));assert(!html.includes('Rules & reset'));assert(html.includes('href="/how-to-play/#coins"'));assert(html.includes('Share on social media'));
 });
 
-test('claimed tasks remain visible with five distinct icons and no completed accordion',t=>{
+test('claimed tasks remain visible with distinct login and check-in icons and no completed accordion',t=>{
  t.mock.method(Date,'now',()=>now);
  let s=act(player(),{type:'exchange',pack:'rings-100'});s=finish(finish(s));
  s=act(s,{type:'login'});for(const mission of ['throws-10','rounds-1','rounds-2'])s=act(s,{type:'mission',mission});
  const html=DailyTaskDock(s);
- assert.equal((html.match(/data-task-id=/g)||[]).length,5);
+ assert.equal((html.match(/data-task-id=/g)||[]).length,6);
  assert.equal((html.match(/aria-label="Reward claimed"/g)||[]).length,4);
  assert(!html.includes('<details'));assert(!html.includes('task-completed'));
- for(const id of ['checkin','throws-10','rounds-1','rounds-2','share'])assert(html.includes(`data-task-icon="${id}"`));
+ for(const id of ['login','checkin','throws-10','rounds-1','rounds-2','share'])assert(html.includes(`data-task-icon="${id}"`));
  assert(html.includes('data-action="share"'));assert(html.includes('data-action="toggle-tasks"'));
 });
 
@@ -91,10 +91,10 @@ test('Plus daily entitlement resets at UTC midnight and returns to free when exp
  const start=Date.UTC(2026,10,28,23,59,59),next=start+2000;
  let s=player();s.vipUntil=next+86400000;
  s=applyCommand(s,{type:'login'},'plus-day-1',start,false,150);
- assert.equal(s.coins,250);assert.equal(dailyTasks(s,start)[0].claimed,true);assert.equal(dailyCoinMax(s,start),230);
+ assert.equal(s.coins,250);assert.equal(dailyTasks(s,start)[0].claimed,true);assert.equal(dailyCoinMax(s,start),245);
  assert.equal(dailyTasks(s,next)[0].coins,150);
  s=applyCommand(s,{type:'login'},'plus-day-2',next,false,150);assert.equal(s.coins,400);
- const expired=next+86400000;assert.equal(dailyCoinMax(s,expired),130);assert.equal(dailyTasks(s,expired)[0].coins,50);
+ const expired=next+86400000;assert.equal(dailyCoinMax(s,expired),135);assert.equal(dailyTasks(s,expired)[0].coins,50);
 });
 test('historical 100-coin claims load safely and receive only the remaining 50 under Plus',()=>{
  let s=player();s.vipUntil=now+86400000;s.daily.loginClaimed=true;s.daily.loginCoinsGranted=100;s.coins=200;
@@ -106,7 +106,7 @@ test('historical 100-coin claims load safely and receive only the remaining 50 u
 test('the home reward strip shows the remaining Plus bonus instead of a false claimed state',()=>{
  const current=Date.now();let s=applyCommand(newProgress(current),{type:"age",value:"accepted"},"strip-age",current);s.vipUntil=current+86400000;
  s.daily.loginClaimed=true;s.daily.loginCoinsGranted=50;
- assert.match(DailyRewardStrip(s),/100 check-in coins ready/);
+ assert.match(DailyRewardStrip(s),/100 login coins ready/);
  s=applyCommand(s,{type:'login'},'strip-plus-claim',current,false,150);
- assert.match(DailyRewardStrip(s),/Check-in claimed for this UTC day/);
+ assert.match(DailyRewardStrip(s),/Login reward claimed for this UTC day/);
 });

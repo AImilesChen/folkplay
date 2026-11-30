@@ -34,7 +34,7 @@ test('empty account uses actual saved resources and has no invented scores, prof
 });
 test('coin ledger records acknowledged changes exactly once and excludes ring-only actions',async()=>{
  const f=await fixture();await f.command({type:'login'},'check-in');await f.command({type:'login'},'check-in');await f.command({type:'exchange',pack:'rings-20'},'exchange');await f.command({type:'start',mode:'classic'},'start');
- const data=await f.dashboard();assert.equal(data.progress.coins,130);assert.equal(data.activity.length,2);assert.equal(data.activity.find(r=>r.kind==='daily-check-in').delta,50);assert.equal(data.activity.find(r=>r.kind==='ring-exchange').balance,130);assert.equal(data.activity.find(r=>r.kind==='ring-exchange').delta,-20);assert(!data.activity.some(r=>r.id==='start'));f.sql.close();
+ const data=await f.dashboard();assert.equal(data.progress.coins,130);assert.equal(data.activity.length,2);assert.equal(data.activity.find(r=>r.kind==='daily-login').delta,50);assert.equal(data.activity.find(r=>r.kind==='ring-exchange').balance,130);assert.equal(data.activity.find(r=>r.kind==='ring-exchange').delta,-20);assert(!data.activity.some(r=>r.id==='start'));f.sql.close();
 });
 test('coin activity and save roll back together on conflict; original retry cannot duplicate reward',async()=>{
  const f=await fixture();f.race();const res=await f.raw({type:'login'},'conflict');assert.equal(res.status,409);assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM coin_activity').get().n,0);assert.equal(f.state().coins,100);await f.command({type:'login'},'conflict');await f.command({type:'login'},'conflict');assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM coin_activity').get().n,1);assert.equal(f.state().coins,150);f.sql.close();
@@ -114,4 +114,15 @@ test('operator test grant enables the current account and only tops up the remai
  const data=await f.dashboard(),html=AccountContent(data.progress,{data,billing:{mode:'disabled',enabled:false,user:true,membership:plan,orders:[],testCheckoutUrl:'https://test.example.workers.dev/pricing/'},loading:false,authenticated:true,message:'',tab:'classic',allScores:false,billingMessage:'',billingChecking:false,billingBusy:false});
  assert.match(html,/Active · Test membership/);assert.doesNotMatch(html,/Looking for your test membership|View test membership/);assert.doesNotMatch(html,/data-action="avatar-frame:[^"]+"[^>]* disabled/);assert.match(html,/All Plus benefits are active on this account/);assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM billing_orders').get().n,0);
  f.sql.prepare("UPDATE account_membership_grants SET revoked=1").run();assert.equal((await membership(f.env,'one')).active,false);assert.equal((await f.raw({type:'avatar-frame',frame:'moon'})).status,400);f.sql.close();
+});
+
+
+test('server keeps login and increasing check-in independent, authenticates the Plus extra and records separate ledger entries',async()=>{
+ const f=await fixture();await f.command({type:'login'},'separate-login');assert.equal(f.state().coins,150);assert.equal(f.state().checkin,undefined);
+ await f.command({type:'check-in'},'separate-checkin');assert.equal(f.state().coins,155);assert.equal(f.state().checkin.days,1);
+ const until=Date.now()+86400000;f.sql.prepare("INSERT INTO account_membership_grants VALUES('sign-in-test','one','verified-test-subscription','sign-in-test-reference',?,0,?)").run(until,Date.now());
+ await f.command({type:'check-in'},'plus-checkin-difference');assert.equal(f.state().coins,165);assert.equal(f.state().checkin.bonusGranted,15);assert.equal((await f.raw({type:'check-in'})).status,400);
+ await f.command({type:'login'},'plus-login-difference');assert.equal(f.state().coins,265);assert.equal((await f.raw({type:'login'})).status,400);
+ const data=await f.dashboard();assert.equal(data.activity.filter(x=>x.kind==='progressive-check-in').reduce((sum,x)=>sum+x.delta,0),15);assert.equal(data.activity.filter(x=>x.kind==='daily-login').reduce((sum,x)=>sum+x.delta,0),150);
+ f.sql.prepare("UPDATE account_membership_grants SET revoked=1").run();assert.equal((await f.raw({type:'check-in',member:true})).status,400);f.sql.close();
 });
