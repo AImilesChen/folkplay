@@ -45,7 +45,10 @@ export async function handleBilling(req:Request,env:BillingEnv,deps:{fetch?:type
  const batch=async(statements:Statement[])=>{if(!db?.batch)throw new Error('Billing database unavailable');return db.batch(statements);};
  const markEvent=(event:StripeObject)=>db!.prepare('INSERT OR IGNORE INTO billing_events(id,type,created) VALUES(?,?,?)').bind(event.id,event.type,now);
  const checkPrice=(price:StripeObject,product:BillingProduct)=>price.id===env[product.priceKey]?.trim()&&price.unit_amount===product.cents&&price.currency==='usd'&&price.livemode===(mode==='live')&&(product.kind==='subscription'?price.recurring?.interval==='month'&&(price.recurring.interval_count??1)===1:!price.recurring);
- const syncVipMirror=async(userId:string)=>{await db!.prepare("UPDATE account_users SET progress=json_set(progress,'$.vipUntil',(SELECT COALESCE(MAX(paid_until),0) FROM billing_subscriptions WHERE user_id=? AND revoked=0),'$.revision',revision+1),revision=revision+1,updated=? WHERE id=? AND progress IS NOT NULL AND COALESCE(json_extract(progress,'$.vipUntil'),0)<>(SELECT COALESCE(MAX(paid_until),0) FROM billing_subscriptions WHERE user_id=? AND revoked=0)").bind(userId,now,userId,userId).run();};
+ const syncVipMirror=async(userId:string)=>{
+  const expiry="(SELECT MAX(until) FROM (SELECT COALESCE(MAX(paid_until),0) AS until FROM billing_subscriptions WHERE user_id=? AND revoked=0 UNION ALL SELECT COALESCE(MAX(expires),0) AS until FROM account_membership_grants WHERE user_id=? AND revoked=0))";
+  await db!.prepare(`UPDATE account_users SET progress=json_set(progress,'$.vipUntil',${expiry},'$.revision',revision+1),revision=revision+1,updated=? WHERE id=? AND progress IS NOT NULL AND COALESCE(json_extract(progress,'$.vipUntil'),0)<>${expiry}`).bind(userId,userId,now,userId,userId,userId).run();
+ };
  const syncSubscription=async(id:string):Promise<void>=>{
   if(!validId(id))throw new Error('Invalid subscription');
   // Always fetch current Stripe state so delayed webhook deliveries cannot restore old rights.

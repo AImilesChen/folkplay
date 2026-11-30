@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
+import {membership} from '../.compiled/server/membership.js';
 import {handleAuth,hash} from '../.compiled/server/auth.js';
 import {handleAccountCenter} from '../.compiled/server/account-center.js';
 import {handleLeaderboards} from '../.compiled/server/leaderboards.js';
@@ -101,4 +102,16 @@ test('live account distinguishes isolated test benefits and links directly to th
  const view={data,billing:{mode:'disabled',enabled:false,user:true,membership:{active:false,until:0,cancelAtPeriodEnd:false},orders:[],testCheckoutUrl:'https://folkplay-payment-sandbox.example.workers.dev/pricing/'},loading:false,authenticated:true,message:'',tab:'classic',allScores:false,billingMessage:'',billingChecking:false,billingBusy:false};
  const html=AccountContent(data.progress,view);assert.match(html,/Live account · Test purchases do not activate membership here/);assert.match(html,/Looking for your test membership/);assert.match(html,/https:\/\/folkplay-payment-sandbox.example.workers.dev\/account\/#membership/);assert.match(html,/Use the same browser and device/);assert.match(html,/disabled title="Active Plus membership required in this account"/);
  view.billing.testCheckoutUrl='javascript:alert(1)';const unsafe=AccountContent(data.progress,view);assert.doesNotMatch(unsafe,/href="javascript:/);assert.doesNotMatch(unsafe,/Open test account/);f.sql.close();
+});
+
+
+test('operator test grant enables the current account and only tops up the remaining daily bonus',async()=>{
+ const f=await fixture();await f.command({type:'login'},'free-first');assert.equal(f.state().coins,150);
+ const until=Date.now()+86400000;f.sql.prepare("INSERT INTO account_membership_grants VALUES('test-access','one','verified-test-subscription','hashed-test-reference',?,0,?)").run(until,Date.now());
+ const plan=await membership(f.env,'one');assert.equal(plan.active,true);assert.equal(plan.source,'test-grant');assert.equal((await membership(f.env,'two')).active,false);
+ await f.command({type:'login'},'member-top-up');assert.equal(f.state().coins,250);assert.equal((await f.raw({type:'login'},'retry-top-up')).status,400);assert.equal(f.state().coins,250);assert.equal((await membership(f.env,'one',until+1)).active,false);
+ await f.command({type:'avatar-frame',frame:'jade'},'grant-frame');await f.command({type:'refresh-booth',expectedCost:0},'grant-refresh');assert.equal(f.state().coins,250);assert.equal(f.state().avatarFrame,'jade');
+ const data=await f.dashboard(),html=AccountContent(data.progress,{data,billing:{mode:'disabled',enabled:false,user:true,membership:plan,orders:[],testCheckoutUrl:'https://test.example.workers.dev/pricing/'},loading:false,authenticated:true,message:'',tab:'classic',allScores:false,billingMessage:'',billingChecking:false,billingBusy:false});
+ assert.match(html,/Active · Test membership/);assert.doesNotMatch(html,/Looking for your test membership|View test membership/);assert.doesNotMatch(html,/data-action="avatar-frame:[^"]+"[^>]* disabled/);assert.match(html,/All Plus benefits are active on this account/);assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM billing_orders').get().n,0);
+ f.sql.prepare("UPDATE account_membership_grants SET revoked=1").run();assert.equal((await membership(f.env,'one')).active,false);assert.equal((await f.raw({type:'avatar-frame',frame:'moon'})).status,400);f.sql.close();
 });
