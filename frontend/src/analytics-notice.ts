@@ -1,0 +1,5 @@
+const icon=(path:string)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+export function AnalyticsNotice():string{
+ const shield=icon('<path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>');
+ return `<header class="analytics-heading"><span class="analytics-emblem">${shield}</span><div><span class="analytics-eyebrow">YOUR PRIVACY</span><h2 id="analytics-notice-title">Help improve FolkPlay</h2></div></header><p id="analytics-notice-description">Optional analytics helps us improve the game. Clarity masks page content.</p><div class="analytics-actions"><button type="button" data-action="consent:rejected">${icon('<path d="m8 8 8 8M16 8l-8 8"/>')}<span>Reject</span></button><button type="button" data-action="consent:accepted">${icon('<path d="m5 12 4 4L19 6"/>')}<span>Allow analytics</span></button></div><footer class="analytics-footer"><span>Google Analytics · Clarity · Ahrefs</span><a href="/privacy#analytics" aria-label="Read analytics privacy details">Details <span aria-hidden="true">↗</span></a></footer>`;
+}

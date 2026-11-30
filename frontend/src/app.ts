@@ -1,3 +1,4 @@
+import {AnalyticsNotice} from './analytics-notice.js';
 import {saveFeedback} from './save-feedback.js';
 import {scoreVisibility} from './score-visibility.js';
 import {COLLECTION_SERIES} from './collection-progress.js';
@@ -85,7 +86,7 @@ const analytics=new Analytics({measurementId:CONFIG.analytics.measurementId??'',
 function syncAnalyticsNotice():void{
  let banner=document.getElementById('analytics-notice');
  if(!analytics.configured||analytics.consent!=='unset'){banner?.remove();return;}
- if(banner)return;banner=document.createElement('aside');banner.id='analytics-notice';banner.className='analytics-notice';banner.setAttribute('aria-label','Optional analytics');banner.innerHTML='<strong>Help improve FolkPlay</strong><p>Allow Google Analytics, Clarity and Ahrefs to measure visits and interactions? Clarity masks page content. You can change this in Privacy choices.</p><div><button type="button" data-action="consent:rejected">Reject</button><button type="button" data-action="consent:accepted">Allow analytics</button><a href="/privacy#analytics">Details</a></div>';document.body.append(banner);
+ if(banner)return;banner=document.createElement('aside');banner.id='analytics-notice';banner.className='analytics-notice';banner.setAttribute('aria-label','Optional analytics');banner.setAttribute('aria-describedby','analytics-notice-description');banner.innerHTML=AnalyticsNotice();document.body.append(banner);
 }
 let modal='';let busy=false;let filter='all';let collectionGroup='all',collectionSort='catalog',sceneLoading=false;let returnAction='';let success='';let toastTimer=0;let dragging:{x:number;y:number;time:number;pointer:number}|null=null;
 let currentDay=new Date().toISOString().slice(0,10);
