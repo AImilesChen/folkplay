@@ -21,6 +21,7 @@ import {gameAssetUrl} from './asset-delivery.js';
 import {FlightCheckpoints} from './flight-checkpoints.js';
 import {SimulationCache} from './simulation-cache.js';
 import {ShadowCache} from './shadow-cache.js';
+import {VendorSubtitle} from './vendor-subtitle.js';
 import {isSpecial,isClearing} from '../special-modes.js';
 import {ringShape,retainedInPlay,vendorOffset,vendorDepth,outsideFlight} from './play-space.js';
 import {DT,RING,PHYSICS_VERSION} from './types.js';
@@ -52,6 +53,7 @@ export class ThreeRapierEngine implements GameEngine {
  private fitPoints:T.Vector3[]=[];
  private actor:VendorActor|NaturalVendorActor|SpriteVendorActor|null=null;private aimInput:ThrowInput={x:0,power:0};private heldOrigin=new T.Vector3();private speaking=false;
  private readMouth:(()=>number)|undefined;
+ private subtitle:VendorSubtitle|null=null;private subtitleHeight=.86;private subtitleHead=new T.Vector3();private subtitleFeet=new T.Vector3();
 
  private extraRings:T.Mesh[]=[];
  private materialEnvironment:T.WebGLRenderTarget|null=null;
@@ -61,7 +63,7 @@ export class ThreeRapierEngine implements GameEngine {
  private contextRestored:Promise<void>|null=null;private restored:(()=>void)|null=null;private frames:number[]=[];private renderTimes:number[]=[];private frameCount=0;
  onInterruption(listener:()=>void):()=>void{this.listener=listener;return ()=>{this.listener=()=>{};};}
  async mount(host:HTMLElement):Promise<void>{
-  this.host=host;this.renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.toneMapping=T.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.1;this.renderer.shadowMap.type=T.PCFShadowMap;this.renderer.domElement.setAttribute('aria-label','TAOQUAN live 3D scene');host.prepend(this.renderer.domElement);
+  this.host=host;this.subtitle=new VendorSubtitle(host);this.renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.toneMapping=T.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.1;this.renderer.shadowMap.type=T.PCFShadowMap;this.renderer.domElement.setAttribute('aria-label','TAOQUAN live 3D scene');host.prepend(this.renderer.domElement);
   this.renderer.domElement.addEventListener('webglcontextlost',this.onLost);this.renderer.domElement.addEventListener('webglcontextrestored',this.onRestored);
   this.configure(this.settings);this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(host);this.tick(0);await this.ensureWorld();
  }
@@ -155,6 +157,7 @@ export class ThreeRapierEngine implements GameEngine {
    }
    else if(this.vendor){this.actor=(version==='rapier-0.21-v8'||version==='rapier-0.21-v9')?new NaturalVendorActor(this.vendor,this.targets.find(t=>t.kind==='vendor')!.height):new VendorActor(this.vendor);this.actor.speak(this.speaking);}
    this.particles=new T.InstancedMesh(new T.OctahedronGeometry(.020,0),new T.MeshBasicMaterial({color:0xffd46c}),72);this.particles.visible=false;this.particles.frustumCulled=false;for(let i=0;i<72;i++)this.particles.setColorAt(i,new T.Color([0xffda72,0xffad58,0xff687c,0xffefbf][i%4]!));this.scene.add(this.particles);
+   this.subtitleHeight=this.targets.find(t=>t.kind==='vendor')?.height??.86;
    this.version=version;if(this.renderer){this.renderer.shadowMap.autoUpdate=!spriteVendor;this.renderer.shadowMap.needsUpdate=true;}this.shadowCache.clear();this.syncBooth();this.host!.dataset.engine='ready';this.host!.dataset.physicsVersion=version;this.host!.dataset.targetCount=String(this.targets.filter(t=>t.kind!=='vendor').length);this.syncCrown();this.syncCleared();this.aim(legacy?{x:-.225,power:.16}:{x:-.10762254901960785,power:0});this.guide.visible=false;this.resize();
    if(loading)loading.hidden=true;
   }catch(e){if(loading)loading.hidden=true;if(error)error.hidden=false;throw e;}
@@ -246,7 +249,9 @@ this.dismissFeedback();this.held!.visible=false;this.ring!.visible=true;this.gui
    this.crown.position.x=this.actor.offsetX;this.crown.position.z=this.actor.offsetZ;this.host!.dataset.vendorActivity=this.actor.activity;this.host!.dataset.vendorOffsetX=this.actor.offsetX.toFixed(3);this.host!.dataset.vendorOffsetZ=this.actor.offsetZ.toFixed(3);
   }else this.actor?.update(Math.min(rawDelta,1),false,this.settings.reduceMotion,this.paused);
   if(this.renderer&&!this.renderer.shadowMap.autoUpdate&&this.renderer.shadowMap.enabled){if(this.shadowCache.changed(this.scene))this.renderer.shadowMap.needsUpdate=true;if(this.renderer.shadowMap.needsUpdate)this.shadowUpdates++;}
-  this.renderer?.render(this.scene,this.camera);this.renderTimes.push(performance.now()-start);if(this.renderTimes.length>120)this.renderTimes.shift();
+  this.renderer?.render(this.scene,this.camera);
+  if(this.vendor&&this.subtitle?.visible){this.subtitleHead.copy(this.vendor.position);this.subtitleFeet.copy(this.vendor.position).project(this.camera);this.subtitleHead.y+=this.subtitleHeight;this.subtitleHead.project(this.camera);this.subtitle.update(this.subtitleHead,this.subtitleFeet.y,now);}
+  this.renderTimes.push(performance.now()-start);if(this.renderTimes.length>120)this.renderTimes.shift();
   if(this.motionProbe&&flight&&flight.sim.steps>this.motionProbe.step&&this.host){this.host.dataset.releaseToMotionMs=(performance.now()-this.motionProbe.started).toFixed(1);this.motionProbe=null;}
   if(this.host&&++this.frameCount%30===0){const mean=(v:number[])=>v.reduce((a,b)=>a+b,0)/Math.max(1,v.length);this.host.dataset.diagnostics=JSON.stringify({physicsVersion:this.version,actorPose:this.actor?.pose,actorMode:this.actor instanceof SpriteVendorActor?'authored-frames':'legacy-3d-rig',guideVisible:this.guide.visible,products:this.targets.filter(t=>t.kind!=='vendor').length,step:this.active?.sim.steps??0,paused:this.paused,frameIntervalMs:+mean(this.frames).toFixed(2),jsFrameMs:+mean(this.renderTimes).toFixed(2),shadowUpdates:this.shadowUpdates,drawCalls:this.renderer?.info.render.calls,triangles:this.renderer?.info.render.triangles,textures:this.renderer?.info.memory.textures,geometries:this.renderer?.info.memory.geometries});}
  };
@@ -294,8 +299,8 @@ this.dismissFeedback();this.held!.visible=false;this.ring!.visible=true;this.gui
  debugContext(lost:boolean):void{if(lost)this.renderer?.forceContextLoss();else this.renderer?.forceContextRestore();}
  private onLost=(e:Event):void=>{e.preventDefault();this.lost=true;this.previous=0;this.contextRestored=new Promise(resolve=>{this.restored=resolve;});if(this.host)this.host.dataset.context='lost';this.listener();};
  private onRestored=():void=>{this.lost=false;this.shadowCache.clear();if(this.renderer)this.renderer.shadowMap.needsUpdate=true;this.restored?.();this.restored=null;this.contextRestored=null;this.previous=0;if(this.host)this.host.dataset.context='restored';};
- private releaseScene():void{if(this.warmup!==undefined){cancelIdleCallback(this.warmup);this.warmup=undefined;}this.simulationCache.clear();this.ringTrail?.mesh.dispose();this.ringTrail=null;this.extraRings=[];this.actor?.dispose();this.actor=null;this.materialEnvironment?.dispose();this.materialEnvironment=null;this.scene.environment=null;const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>(),textures=new Set<T.Texture>();if(this.scene.background instanceof T.Texture)textures.add(this.scene.background);this.scene.traverse(o=>{if(o instanceof T.Mesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material]){materials.add(m);for(const v of Object.values(m))if(v instanceof T.Texture)textures.add(v);}}});for(const t of textures){const bitmap=t.source.data;t.dispose();if(typeof ImageBitmap!=='undefined'&&bitmap instanceof ImageBitmap)bitmap.close();}for(const g of geometries)g.dispose();for(const m of materials)m.dispose();}
+ private releaseScene():void{this.subtitle?.unanchor();if(this.warmup!==undefined){cancelIdleCallback(this.warmup);this.warmup=undefined;}this.simulationCache.clear();this.ringTrail?.mesh.dispose();this.ringTrail=null;this.extraRings=[];this.actor?.dispose();this.actor=null;this.materialEnvironment?.dispose();this.materialEnvironment=null;this.scene.environment=null;const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>(),textures=new Set<T.Texture>();if(this.scene.background instanceof T.Texture)textures.add(this.scene.background);this.scene.traverse(o=>{if(o instanceof T.Mesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material]){materials.add(m);for(const v of Object.values(m))if(v instanceof T.Texture)textures.add(v);}}});for(const t of textures){const bitmap=t.source.data;t.dispose();if(typeof ImageBitmap!=='undefined'&&bitmap instanceof ImageBitmap)bitmap.close();}for(const g of geometries)g.dispose();for(const m of materials)m.dispose();}
  private legacyLowTarget(id:string):T.Group{const g=new T.Group(),add=(v:T.BufferGeometry,c:number)=>g.add(new T.Mesh(v,new T.MeshStandardMaterial({color:c,roughness:.65})));if(id==='market-lantern'){add(new T.SphereGeometry(.078,20,12).scale(1,1.28,1).translate(0,.145,0),0xd52c1b);for(const y of [.04,.251])add(new T.CylinderGeometry(.047,.047,.025,20).translate(0,y,0),0xe6b84d);add(new T.CylinderGeometry(.015,.015,.04,12).translate(0,.02,0),0x9c271c);}else{add(new T.CylinderGeometry(.014,.014,.16,12).translate(0,.08,0),0x9b642a);add(new T.CylinderGeometry(.085,.085,.055,24).rotateX(Math.PI/2).translate(0,.2,0),0xbd3021);}return g;}
- dispose():void{if(this.disposed)return;this.disposed=true;cancelAnimationFrame(this.raf);this.observer?.disconnect();this.active?.cancel();this.releaseScene();this.renderer?.domElement.removeEventListener('webglcontextlost',this.onLost);this.renderer?.domElement.removeEventListener('webglcontextrestored',this.onRestored);this.renderer?.dispose();this.renderer?.domElement.remove();}
+ dispose():void{if(this.disposed)return;this.disposed=true;cancelAnimationFrame(this.raf);this.observer?.disconnect();this.subtitle?.dispose();this.subtitle=null;this.active?.cancel();this.releaseScene();this.renderer?.domElement.removeEventListener('webglcontextlost',this.onLost);this.renderer?.domElement.removeEventListener('webglcontextrestored',this.onRestored);this.renderer?.dispose();this.renderer?.domElement.remove();}
 }
 
