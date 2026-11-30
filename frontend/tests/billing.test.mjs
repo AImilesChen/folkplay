@@ -61,6 +61,11 @@ test('active membership enters account benefits while billing is a separately na
  const html=PricingContent(newProgress(),{mode:'test',enabled:true,user:true,membership:{active:true,until:Date.now()+86400000,cancelAtPeriodEnd:false},orders:[]},'',false,false);
  assert.match(html,/href="\/account\/#membership">My membership &amp; benefits/);assert.match(html,/Billing &amp; cancellation/);assert.doesNotMatch(html,/data-action="billing-portal"[^>]*>Manage membership/);
 });
+test('test access does not hide live subscription checkout, while paid members keep their benefits entry',()=>{
+ const status={mode:'live',enabled:true,user:true,membership:{active:true,until:Date.now()+86400000,cancelAtPeriodEnd:true,source:'test-grant'},orders:[]};
+ const testAccess=PricingContent(newProgress(),status,'',false,false);assert.match(testAccess,/data-action="buy:vip-monthly">Get Plus/);assert.match(testAccess,/starts a real monthly subscription/);
+ const paid=PricingContent(newProgress(),{...status,membership:{...status.membership,source:undefined}},'',false,false);assert.match(paid,/href="\/account\/#membership">My membership &amp; benefits/);assert.doesNotMatch(paid,/data-action="buy:vip-monthly"/);
+});
 test('closed production sales expose working isolated sandbox links only when configured',()=>{
  const p=newProgress(),base={mode:'disabled',enabled:false,user:false,membership:{active:false,until:0,cancelAtPeriodEnd:false},orders:[]};
  const ready=PricingContent(p,{...base,testCheckoutUrl:'https://folkplay-payment-sandbox.example.workers.dev/pricing/'},'',false,false);
@@ -106,8 +111,13 @@ async function fixture(){
  return {sql,e,act,checkout,pay,balance,webhook,sessions,intents,subs,charges,price,calls:()=>checkoutCalls};
 }
 async function sign(raw,secret,stamp=Math.floor(Date.now()/1000)){const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);const signature=await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(stamp+'.'+raw));return 't='+stamp+',v1='+Buffer.from(signature).toString('hex');}
-test('new checkouts request minimum billing fields while preserving automatic tax',async()=>{
- const f=await fixture();for(const product of ['coins-300','vip-monthly']){const order=await f.checkout(product),session=[...f.sessions.values()].find(s=>s.client_reference_id===order.id);assert.equal(session.billing_address_collection,'auto');assert.equal(session.automatic_tax.enabled,true);}f.sql.close();
+test('one-time and recurring checkouts keep the displayed price without Stripe automatic tax',async()=>{
+ const f=await fixture();for(const product of ['coins-300','vip-monthly']){const order=await f.checkout(product),session=[...f.sessions.values()].find(s=>s.client_reference_id===order.id);assert.equal(session.billing_address_collection,'auto');assert.equal(session.automatic_tax.enabled,false);assert.equal(session.amount_total,BILLING_CATALOG.find(p=>p.id===product).cents);}f.sql.close();
+});
+test('a pending checkout with automatic tax is expired and replaced without charging or awarding coins',async()=>{
+ const f=await fixture(),order=await f.checkout(),session=[...f.sessions.values()][0];session.automatic_tax.enabled=true;
+ const response=await f.act('checkout',{product:'coins-300',id:order.id});assert.equal(response.status,409);assert.equal((await response.json()).code,'replace-order');assert.equal(session.status,'expired');assert.equal(f.balance().coins,100);
+ const replacement=await f.checkout();assert.equal([...f.sessions.values()].find(s=>s.client_reference_id===replacement.id).automatic_tax.enabled,false);f.sql.close();
 });
 test('an old full-address unpaid session is expired before replacement',async()=>{
  const f=await fixture(),order=await f.checkout('vip-monthly'),session=[...f.sessions.values()][0];session.billing_address_collection='required';

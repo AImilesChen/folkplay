@@ -42,7 +42,7 @@
   ],
   "vars": {
     "BILLING_READY": "1",
-    "STRIPE_MODE": "disabled",
+    "STRIPE_MODE": "live",
     "RANKING_READY": "1",
     "ACCOUNT_CENTER_READY": "1",
     "BILLING_TEST_CHECKOUT_URL": "https://folkplay-payment-sandbox.chenminjian08.workers.dev/pricing/"

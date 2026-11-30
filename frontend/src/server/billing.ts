@@ -163,12 +163,12 @@ export async function handleBilling(req:Request,env:BillingEnv,deps:{fetch?:type
    }
    if(previous?.status&&previous.status!=='pending')return response(['expired','failed'].includes(previous.status)?{code:'new-order',error:'Opening a new checkout.'}:{code:'order-complete',order:previous.id,error:'Checking your completed purchase.'},409);
    if(previous?.stripe_session){const session=await stripe('checkout/sessions/'+previous.stripe_session);if(session.status==='open'&&new URL(session.url).origin==='https://checkout.stripe.com'){
-    if(session.billing_address_collection==='required'){
+    if(session.billing_address_collection==='required'||session.automatic_tax?.enabled===true){
      // Stripe must expire the unpaid session first; a completed/concurrent payment must never be replaced.
      const expired=await stripe('checkout/sessions/'+previous.stripe_session+'/expire',new URLSearchParams());
      if(expired.status!=='expired')throw new Error('Checkout could not be replaced');
      await db!.prepare("UPDATE billing_orders SET status='expired',updated=? WHERE id=? AND status='pending'").bind(now,previous.id).run();
-     return response({code:'replace-order',error:'Opening the simplified checkout.'},409);
+     return response({code:'replace-order',error:'Opening checkout at the displayed price.'},409);
     }
     return response({url:session.url,order:previous.id});
    }if(session.status==='complete'){await fulfill(previous.stripe_session);return response({code:'order-complete',order:previous.id,error:'Checking your completed purchase.'},409);}await db!.prepare("UPDATE billing_orders SET status='expired',updated=? WHERE id=?").bind(now,previous.id).run();return response({code:'new-order',error:'Opening a new checkout.'},409);}
@@ -178,7 +178,8 @@ export async function handleBilling(req:Request,env:BillingEnv,deps:{fetch?:type
    if(!customer){const created=await stripe('customers',new URLSearchParams({'metadata[folkplay_user]':user.id}),'folkplay-customer-'+mode+'-'+user.id);await db!.prepare('INSERT OR IGNORE INTO billing_customers(user_id,stripe_customer) VALUES(?,?)').bind(user.id,created.id).run();customer=await db!.prepare('SELECT stripe_customer FROM billing_customers WHERE user_id=?').bind(user.id).first<{stripe_customer:string}>();}
    if(product.kind==='subscription'&&!previous){const subscriptions=await stripe('subscriptions?customer='+customer!.stripe_customer+'&status=all&limit=100');if(subscriptions.data?.some((s:StripeObject)=>!['canceled','incomplete_expired'].includes(s.status)))return response({error:'You already have a subscription. Use Manage subscription.'},409);await db!.prepare("UPDATE billing_orders SET status='expired',updated=? WHERE user_id=? AND product='vip-monthly' AND status='pending' AND created<?").bind(now,user.id,now-1800000).run();if(await db!.prepare("SELECT id FROM billing_orders WHERE user_id=? AND product='vip-monthly' AND status='pending'").bind(user.id).first())return response({error:'A Plus checkout is already pending. Check that order below.'},409);}
    await db!.prepare('INSERT OR IGNORE INTO billing_orders(id,user_id,product,cents,coins,created,updated) VALUES(?,?,?,?,?,?,?)').bind(input.id,user.id,product.id,product.cents,product.coins,now,now).run();
-   const data=new URLSearchParams({mode:product.kind,customer:customer!.stripe_customer,client_reference_id:input.id,'metadata[folkplay_user]':user.id,'metadata[folkplay_product]':product.id,'line_items[0][price]':priceId,'line_items[0][quantity]':'1',success_url:url.origin+'/pricing/?order='+input.id,cancel_url:url.origin+'/pricing/?checkout=cancelled','automatic_tax[enabled]':'true','customer_update[address]':'auto',billing_address_collection:'auto',expires_at:String(Math.floor((previous?.created||now)/1000)+1800)});
+   // Displayed USD prices are the checkout totals; do not enable Stripe Tax or request a tax address.
+   const data=new URLSearchParams({mode:product.kind,customer:customer!.stripe_customer,client_reference_id:input.id,'metadata[folkplay_user]':user.id,'metadata[folkplay_product]':product.id,'line_items[0][price]':priceId,'line_items[0][quantity]':'1',success_url:url.origin+'/pricing/?order='+input.id,cancel_url:url.origin+'/pricing/?checkout=cancelled','automatic_tax[enabled]':'false',billing_address_collection:'auto',expires_at:String(Math.floor((previous?.created||now)/1000)+1800)});
    if(product.kind==='subscription')data.set('subscription_data[metadata][folkplay_user]',user.id);
    const session=await stripe('checkout/sessions',data,'folkplay-checkout-'+input.id);if(new URL(session.url).origin!=='https://checkout.stripe.com')throw new Error('Invalid checkout');
    await db!.prepare('UPDATE billing_orders SET stripe_session=?,updated=? WHERE id=? AND user_id=?').bind(session.id,now,input.id,user.id).run();return response({url:session.url,order:input.id});
