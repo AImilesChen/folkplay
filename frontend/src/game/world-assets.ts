@@ -1,4 +1,6 @@
 import type {CollisionManifest,PhysicsVersion} from './types.js';
+import {assetDelivery,gameAssetUrl} from './asset-delivery.js';
+import {unpackCollision} from './collision-pack.js';
 
 /** Start network work before the large renderer/physics module finishes loading. */
 export class WorldAssets {
@@ -29,10 +31,17 @@ export class WorldAssets {
  url(file:string):string{return new URL((this.version==='rapier-0.21-v1'?'/assets/game/':this.base)+file,this.origin).href;}
  private async loadCollision():Promise<ArrayBuffer>{
   if(['rapier-0.21-v10','rapier-0.21-v11'].includes(this.version)&&typeof DecompressionStream!=='undefined'){
-   try{const response=await this.request(this.base+'collision.bin.gz');if(response.ok&&response.body)return await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();}catch{/* Older deployments and browsers can use the original exact same bytes. */}
+   const packed=assetDelivery(this.base+'collision.bin')?.packed;
+   if(packed)try{return unpackCollision(await this.gzip(packed));}catch{/* Retry the original lossless transport. */}
+   try{return await this.gzip(gameAssetUrl(this.base+'collision.bin.gz'));}catch{/* Older deployments and browsers can use the original exact same bytes. */}
   }
   return this.bytes(this.base+'collision.bin');
  }
- private async bytes(url:string):Promise<ArrayBuffer>{const response=await this.request(url);if(!response.ok)throw new Error('Game asset unavailable');return response.arrayBuffer();}
+ private async gzip(url:string):Promise<ArrayBuffer>{const response=await this.request(url);if(!response.ok||!response.body)throw new Error('Compressed game asset unavailable');return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();}
+ private async bytes(url:string):Promise<ArrayBuffer>{
+  const entry=assetDelivery(new URL(url,this.origin).pathname);
+  if(entry?.gzip&&typeof DecompressionStream!=='undefined')try{return await this.gzip(new URL(entry.gzip,this.origin).href);}catch{/* A failed compressed copy must not prevent a raw retry. */}
+  const target=entry?new URL(entry.url,this.origin).href:url,response=await this.request(target);if(!response.ok)throw new Error('Game asset unavailable');return response.arrayBuffer();
+ }
  async model(url:string):Promise<ArrayBuffer>{await this.manifest;const file=this.files.get(url);if(!file)throw new Error('Model is not in the versioned manifest');return file;}
 }

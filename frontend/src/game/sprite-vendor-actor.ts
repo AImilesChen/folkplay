@@ -15,7 +15,7 @@ export class SpriteVendorActor {
  private reactionTime=0;private reactionKind=0;
  private readonly homeX:number;
  private action:'idle'|'greet'|'speak'|'walk'|'clap'|'present'|'hat'='idle';
- constructor(private group:T.Group,private texture:T.Texture,height:number,private performance?:T.Texture,private random:()=>number=Math.random,private reactions?:T.Texture){
+ constructor(private group:T.Group,private texture:T.Texture,height:number,private performance?:T.Texture,private random:()=>number=Math.random,private reactions?:T.Texture,private greetingReady=true){
   this.homeX=group.position.x;this.homeZ=group.position.z;
   this.rest();
   for(const atlas of [texture,performance,reactions]){
@@ -44,6 +44,7 @@ export class SpriteVendorActor {
  private remainingRoute():WalkPoint[]{let time=this.routeTime;for(let i=1;i<this.route.length;i++){const a=this.route[i-1]!,b=this.route[i]!,duration=Math.hypot(b.x-a.x,b.z-a.z)/.42;if(time<duration+1.3)return this.route.slice(i);time-=duration+1.3;}return walkRoute({x:this.offsetX,z:this.offsetZ},this.random).slice(1);}
 
  private setFrame(frame:number,action:typeof this.action='idle',direction=1):void{
+  if(!this.greetingReady&&(action==='idle'||action==='greet')){frame=WALK_FRAME_COUNT;action='speak';}
   this.frame=frame;
   this.action=action;
   const atlas=['clap','present','hat'].includes(action)?this.reactions!:(action==='speak'||action==='walk') ? this.performance! : this.texture;
@@ -55,6 +56,10 @@ export class SpriteVendorActor {
 
  private speakFrame():void{
   this.setFrame(WALK_FRAME_COUNT+(this.readMouth?.()??0),'speak');
+ }
+ attachAtlas(kind:'greeting'|'reactions',atlas:T.Texture):void{
+  atlas.colorSpace=T.SRGBColorSpace;atlas.wrapS=atlas.wrapT=T.ClampToEdgeWrapping;atlas.generateMipmaps=false;atlas.minFilter=atlas.magFilter=T.LinearFilter;atlas.repeat.set(1/4,1/3);
+  if(kind==='greeting'){this.texture=atlas;this.greetingReady=true;}else this.reactions=atlas;
  }
 
  private rest():void{

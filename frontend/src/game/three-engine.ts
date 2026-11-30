@@ -17,6 +17,7 @@ import {SpecialSimulation} from './special-simulation.js';
 import {RingTrail,ringColor} from './ring-trail.js';
 import {setRingOverlay} from './ring-presentation.js';
 import {WorldAssets} from './world-assets.js';
+import {gameAssetUrl} from './asset-delivery.js';
 import {FlightCheckpoints} from './flight-checkpoints.js';
 import {SimulationCache} from './simulation-cache.js';
 import {isSpecial,isClearing} from '../special-modes.js';
@@ -137,12 +138,14 @@ export class ThreeRapierEngine implements GameEngine {
    if(this.disposed){this.releaseScene();throw new Error('View closed');}
    if(this.vendor&&spriteVendor){
     const textures=new T.TextureLoader();
-    const [greeting,performance,reactions]=await Promise.all([
-     textures.loadAsync('/assets/game/vendor-sprite-v1/greeting.webp'),
-     textures.loadAsync(PERFORMANCE_ATLAS).catch(()=>undefined),textures.loadAsync('/assets/game/vendor-sprite-v3/reactions.webp').catch(()=>undefined)
-    ]);
-    if(this.disposed){greeting.dispose();performance?.dispose();throw new Error('View closed');}
-    this.actor=new SpriteVendorActor(this.vendor,greeting,this.targets.find(t=>t.kind==='vendor')!.height,performance,Math.random,reactions);
+    const performance=await textures.loadAsync(gameAssetUrl(PERFORMANCE_ATLAS)).catch(()=>undefined);
+    const greeting=performance??await textures.loadAsync(gameAssetUrl('/assets/game/vendor-sprite-v1/greeting.webp'));
+    if(this.disposed){greeting.dispose();throw new Error('View closed');}
+    const actor=new SpriteVendorActor(this.vendor,greeting,this.targets.find(t=>t.kind==='vendor')!.height,performance,Math.random,undefined,!performance);this.actor=actor;
+    for(const [kind,file] of [['greeting','/assets/game/vendor-sprite-v1/greeting.webp'],['reactions','/assets/game/vendor-sprite-v3/reactions.webp']] as const){
+     if(kind==='greeting'&&!performance)continue;
+     void textures.loadAsync(gameAssetUrl(file)).then(texture=>{if(this.disposed||this.actor!==actor){texture.dispose();return;}actor.attachAtlas(kind,texture);},()=>{/* Optional animation can retry on the next scene load. */});
+    }
     this.actor.speak(this.speaking,this.readMouth);
     this.host!.dataset.vendorPerformance=performance?'ready':'greeting-only';
    }

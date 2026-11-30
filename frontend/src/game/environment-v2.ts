@@ -1,5 +1,6 @@
 import * as T from 'three';
 import type {TargetSpec} from './types.js';
+import {gameAssetUrl} from './asset-delivery.js';
 
 function instances(scene:T.Scene,geometry:T.BufferGeometry,material:T.Material,poses:Array<{x:number;y:number;z:number;height?:number}>):void{
  if(!poses.length)return;
@@ -17,9 +18,9 @@ function stoolTop(size:number,height:number):T.BufferGeometry{
 export async function buildEnvironment(scene:T.Scene,targets:TargetSpec[],legacy=false,fiveRows=false,staggered=false,widePaving=false):Promise<void>{
  const loader=new T.TextureLoader();
  const [backdrop,paving,market]=await Promise.all([
-  loader.loadAsync('/assets/game/environment-v2/backdrop.webp'),
-  loader.loadAsync('/assets/game/environment-v2/paving.webp'),
-  loader.loadAsync('/assets/game/environment-v3/night-market.webp')
+  loader.loadAsync(gameAssetUrl('/assets/game/environment-v2/backdrop.webp')),
+  loader.loadAsync(gameAssetUrl('/assets/game/environment-v2/paving.webp')),
+  loader.loadAsync(gameAssetUrl('/assets/game/environment-v3/night-market.webp'))
  ]);
  for(const texture of [backdrop,paving,market]){texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;}
  const pavingSize=widePaving?24:12;
