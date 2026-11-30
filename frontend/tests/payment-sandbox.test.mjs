@@ -28,7 +28,7 @@ test('sandbox rate limits new anonymous sessions and refuses Google login',async
  const robots=await handlePaymentSandbox(new Request(origin+'/robots.txt'),env,serve);assert.match(await robots.text(),/Disallow: \//);sql.close();
 });
 test('sandbox account, game and frames stay on the sandbox instead of redirecting to the live site',async()=>{
- const {sql,env}=fixture();for(const path of ['/account/','/','/leaderboard/','/collection/']){
-  const response=await handlePaymentSandbox(new Request(origin+path),env,serve);assert.equal(response.status,200,path);assert.equal(response.headers.get('Location'),null);assert.match(await response.text(),/FolkPlay sandbox/);
- }sql.close();
+ const {sql,env}=fixture();const first=await handlePaymentSandbox(new Request(origin+'/account/'),env,serve);assert.equal(first.status,302);assert.equal(first.headers.get('Location'),'/account/');const cookie=first.headers.get('Set-Cookie').split(';')[0];for(const path of ['/account/','/','/leaderboard/','/collection/']){
+  const response=await handlePaymentSandbox(new Request(origin+path,{headers:{Cookie:cookie}}),env,serve);assert.equal(response.status,200,path);assert.equal(response.headers.get('Location'),null);assert.match(await response.text(),/FolkPlay sandbox/);
+ }assert.equal(sql.prepare('SELECT COUNT(*) n FROM account_users').get().n,1);sql.close();
 });

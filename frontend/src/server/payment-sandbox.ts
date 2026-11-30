@@ -11,7 +11,7 @@ export async function handlePaymentSandbox(req:Request,env:SandboxEnv,serve:(req
  if(url.pathname==='/robots.txt')return new Response('User-agent: *\nDisallow: /\n',{headers:{...privateHeaders,'Content-Type':'text/plain'}});
  if(url.pathname==='/sitemap.xml')return new Response('Not found',{status:404,headers:privateHeaders});
  // An anonymous sandbox identity is unrelated to Google or production accounts.
- if(url.pathname==='/pricing/'&&req.method==='GET'&&!await sessionUser(req,env)){
+ if(['/pricing/','/account/'].includes(url.pathname)&&req.method==='GET'&&!await sessionUser(req,env)){
   const now=Date.now(),network=await hash((req.headers.get('CF-Connecting-IP')||'local')+':'+Math.floor(now/3600000));
   const allowed=await env.AUTH_DB!.prepare('INSERT INTO sandbox_visits(network,count) VALUES(?,1) ON CONFLICT(network) DO UPDATE SET count=count+1 WHERE count<10 RETURNING count').bind(network).first();
   if(!allowed)return new Response('Too many test sessions. Please try again later.',{status:429,headers:privateHeaders});

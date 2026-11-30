@@ -59,3 +59,7 @@ body[data-route="/account/"] .page-footer .footer-choice{color:#59381f}
  .ac-membership-row{padding-top:10px;padding-bottom:10px}.ac-setting-row{padding-top:2px;padding-bottom:2px;min-height:30px}
  .ac-account-footer{margin-top:8px}.ac-main{padding-bottom:18px}
 }
+
+/* Locked frames stay visually locked without showing the OS prohibited cursor. */
+.account-layout .avatar-frame-options button:disabled,.account-layout .avatar-frame-options button:disabled *{cursor:default}
+.ac-test-notice{display:flex;align-items:center;justify-content:space-between;gap:22px;padding:18px;margin:0 0 18px;background:#fff5dc;border:1px solid #dfba84;border-radius:10px}.ac-test-notice strong{color:#86271f}.ac-test-notice p{font-size:13px;line-height:1.6;margin:5px 0 0;max-width:650px}.ac-test-notice .ac-primary{flex-shrink:0}@media(max-width:650px){.ac-test-notice{align-items:stretch;flex-direction:column;gap:12px}}

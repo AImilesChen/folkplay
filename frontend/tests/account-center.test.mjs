@@ -94,3 +94,11 @@ test('equipped frame is shared by account, total and daily podium, and stops dis
  p.vipUntil=now-1;f.sql.prepare("UPDATE account_users SET progress=? WHERE id='one'").run(JSON.stringify(p));
  const board=await (await handleLeaderboards(request('/api/leaderboards'),f.env)).json();assert.equal(board.entries[0].frame,'none');assert.equal((await f.dashboard()).profile.frame,'none');assert.equal(f.state().avatarFrame,'sakura');f.sql.close();
 });
+
+
+test('live account distinguishes isolated test benefits and links directly to the test membership',async()=>{
+ const f=await fixture(),data=await f.dashboard();
+ const view={data,billing:{mode:'disabled',enabled:false,user:true,membership:{active:false,until:0,cancelAtPeriodEnd:false},orders:[],testCheckoutUrl:'https://folkplay-payment-sandbox.example.workers.dev/pricing/'},loading:false,authenticated:true,message:'',tab:'classic',allScores:false,billingMessage:'',billingChecking:false,billingBusy:false};
+ const html=AccountContent(data.progress,view);assert.match(html,/Live account · Test purchases do not activate membership here/);assert.match(html,/Looking for your test membership/);assert.match(html,/https:\/\/folkplay-payment-sandbox.example.workers.dev\/account\/#membership/);assert.match(html,/Use the same browser and device/);assert.match(html,/disabled title="Active Plus membership required in this account"/);
+ view.billing.testCheckoutUrl='javascript:alert(1)';const unsafe=AccountContent(data.progress,view);assert.doesNotMatch(unsafe,/href="javascript:/);assert.doesNotMatch(unsafe,/Open test account/);f.sql.close();
+});
