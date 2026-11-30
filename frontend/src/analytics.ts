@@ -1,7 +1,7 @@
 export type Consent='unset'|'accepted'|'rejected';
 export interface AnalyticsConfig {measurementId:string;clarityId?:string;ahrefsKey?:string;preview:boolean;siteOrigin?:string}
 type Clarity=((...args:unknown[])=>void)&{q?:unknown[][]};
-declare global {interface Window {dataLayer?:unknown[];gtag?:(...args:unknown[])=>void;clarity?:Clarity;AhrefsAnalytics?:{sendEvent:(name:string,properties?:Record<string,string|number>)=>void}}}
+declare global {interface Window {dataLayer?:unknown[];gtag?:(...args:unknown[])=>void;clarity?:Clarity;AhrefsAnalytics?:{sendEvent:(name:string,options?:{props?:Record<string,string|number>})=>void}}}
 export const ANALYTICS_CHOICE_KEY='folkplay.analytics-choice.v2';
 export function savedAnalyticsConsent(raw:string|null,time=Date.now()):Consent{
  try{const value=JSON.parse(raw||'null');return value&&value.expires>time&&['accepted','rejected'].includes(value.choice)?value.choice:'unset';}catch{return 'unset';}
@@ -51,12 +51,12 @@ export class Analytics {
    if(!window.clarity){const clarity:Clarity=(...args)=>{(clarity.q??=[]).push(args);};window.clarity=clarity;}
    window.clarity('consentv2',{analytics_Storage:'granted',ad_Storage:'denied'});this.script('folkplay-clarity','https://www.clarity.ms/tag/'+this.config.clarityId);
   }
-  if(safeReferrer&&/^[a-zA-Z0-9/+_-]{16,80}={0,2}$/.test(this.config.ahrefsKey||''))this.script('folkplay-ahrefs','https://analytics.ahrefs.com/analytics.js',{'data-key':this.config.ahrefsKey!});
+  if(safeReferrer&&/^[a-zA-Z0-9/+_-]{16,80}={0,2}$/.test(this.config.ahrefsKey||''))this.script('folkplay-ahrefs','https://analytics.ahrefs.com/analytics.js',{'data-key':this.config.ahrefsKey!,'data-page-location':page,'data-no-pageview-auto':''});
  }
  event(name:string,props:Record<string,string|number>={}):boolean{
   if(this.consent!=='accepted'||!this.eligible||!this.loaded||!ALLOWED.has(name))return false;
   const safe:Record<string,string|number>={};for(const key of ['mode','count','score','product_id']){const v=props[key];if(typeof v==='number'&&Number.isFinite(v)&&v>=0)safe[key]=v;else if(typeof v==='string'&&/^[a-z0-9-]{1,40}$/.test(v))safe[key]=v;}
   try{window.gtag?.('event',name,{...safe,send_to:this.config.measurementId,page_location:cleanTrackingUrl(window.location.href),page_referrer:cleanTrackingUrl(document.referrer)});}catch{/* Analytics never blocks play. */}
-  try{window.clarity?.('event',name);}catch{}try{window.AhrefsAnalytics?.sendEvent(name,safe);}catch{}return true;
+  try{window.clarity?.('event',name);}catch{}try{window.AhrefsAnalytics?.sendEvent(name,{props:safe});}catch{}return true;
  }
 }

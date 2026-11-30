@@ -14,7 +14,7 @@ function browser(t,href='https://folkplay.org/',referrer=''){
 }
 test('unset and rejected consent load no tracker; accepted consent loads all three once with exact project IDs',t=>{
  const b=browser(t),a=new Analytics(config);assert.equal(a.event('ring_thrown'),false);a.setConsent('rejected');assert.equal(b.scripts.size,0);a.setConsent('accepted');a.setConsent('accepted');
- assert.equal(b.scripts.size,3);assert.equal(b.scripts.get('folkplay-ahrefs')['data-key'],config.ahrefsKey);assert.equal(b.scripts.get('folkplay-clarity').src,'https://www.clarity.ms/tag/'+config.clarityId);assert.equal(b.scripts.get('folkplay-ga4').async,true);assert.equal(b.document.body['data-clarity-mask'],'true');
+ assert.equal(b.scripts.size,3);assert.equal(b.scripts.get('folkplay-ahrefs')['data-key'],config.ahrefsKey);assert.equal(b.scripts.get('folkplay-ahrefs')['data-page-location'],'https://folkplay.org/');assert.equal(b.scripts.get('folkplay-ahrefs')['data-no-pageview-auto'],'');assert.equal(b.scripts.get('folkplay-clarity').src,'https://www.clarity.ms/tag/'+config.clarityId);assert.equal(b.scripts.get('folkplay-ga4').async,true);assert.equal(b.document.body['data-clarity-mask'],'true');let sent;b.window.AhrefsAnalytics={sendEvent:(name,options)=>{sent={name,options};}};a.event('ring_thrown',{mode:'classic',email:'private@example.test'});assert.deepEqual(sent,{name:'ring_thrown',options:{props:{mode:'classic'}}});
  assert.equal(b.commands().filter(x=>x[0]==='event'&&x[1]==='page_view').length,1);assert.deepEqual(b.window.clarity.q[0],['consentv2',{analytics_Storage:'granted',ad_Storage:'denied'}]);
 });
 test('private pages, checkout URLs, local builds and the payment sandbox never load production trackers',t=>{
