@@ -1,4 +1,5 @@
 import {AnalyticsNotice} from './analytics-notice.js';
+import {privacySettings} from './privacy-settings.js';
 import {saveFeedback} from './save-feedback.js';
 import {scoreVisibility} from './score-visibility.js';
 import {COLLECTION_SERIES} from './collection-progress.js';
@@ -260,7 +261,7 @@ function openModal(name:string,trigger=''):void {
 function panel(title:string,body:string,actions='',wide=false):void {
  const active=document.activeElement as HTMLElement|null;const activeId=active?.id;
  dialog.dataset.modal=modal;
- dialog.innerHTML=`<section class="panel ${isGame()?'game-panel ':''}${wide?'wide':''}"><header class="panel-head"><h2 id="dialog-title" tabindex="-1">${title}</h2><button type="button" class="close" data-action="close" aria-label="Close ${escapeHTML(title)}"${busy?' disabled':''}>Close</button></header><div class="panel-body">${body}</div>${actions?`<div class="panel-actions">${actions}</div>`:''}</section>`;
+ dialog.innerHTML=`<section class="panel ${isGame()&&modal!=='privacy-choices'?'game-panel ':''}${wide?'wide':''}"><header class="panel-head"><h2 id="dialog-title" tabindex="-1">${title}</h2><button type="button" class="close" data-action="close" aria-label="Close ${escapeHTML(title)}"${busy?' disabled':''}>Close</button></header><div class="panel-body">${body}</div>${actions?`<div class="panel-actions">${actions}</div>`:''}</section>`;
  dialog.setAttribute('aria-labelledby','dialog-title');
  if(activeId)dialog.querySelector<HTMLElement>(`#${CSS.escape(activeId)}`)?.focus();
 }
@@ -350,7 +351,7 @@ function renderModal():void {
  }
  if(modal==='account-profile'){panel('Your public profile',AccountProfileForm(accountDashboard?.profile||null,accountDashboard?.detectedCountry||''));return;}
  if(modal==='account-activity'){panel('Coin activity',CoinActivityContent(accountDashboard?.activity||[]),button('Done','close','primary'),true);return;}
- if(modal==='account-delete'){panel('Request account deletion','<p>Contact support from your Google sign-in email to request deletion of your account, cloud save and public profile. We may need to verify ownership. Purchase records may be retained where required.</p>',href('Email deletion request','mailto:support@folkplay.org?subject=FolkPlay%20account%20deletion%20request','button primary')+button('Keep my account','close'));return;}
+ if(modal==='account-delete'){panel('Request account deletion','<p>Contact support from your Google sign-in email to request deletion of your account, cloud save and public profile. We may need to verify ownership. Cancel any active subscription first in Billing & cancellation, or ask support to help. Logging out or clearing browser data does not cancel renewal. Payment records needed for refunds, disputes or legal obligations may be retained separately.</p>',href('Email deletion request','mailto:support@folkplay.org?subject=FolkPlay%20account%20deletion%20request','button primary')+button('Keep my account','close'));return;}
  if(modal==='settings'){
   const fullscreen=button(document.body.classList.contains('game-expanded')?'Exit full screen':'Full screen','fullscreen');
   const viewShortcuts=site.querySelector('.stall-shell')
@@ -391,7 +392,8 @@ function renderModal():void {
   panel(unknown?'Checking the original action':'Progress hasn’t been saved',`<div class="notice error" role="alert">${escapeHTML(success||store.message||'This browser could not save the latest game record.')}</div><p>${unknown?'Your result is not confirmed. Check the original request before starting another resource action.':'Your last confirmed record is unchanged. Keep this page open and try again.'}</p>`,button('Check saved record','query-save','primary',disabled)+(!unknown&&lastOperation?button('Retry action','retry-save','',disabled):''));return;
  }
  if(modal==='privacy-choices'){
-  panel('Privacy choices',(analytics.configured?'<p>Google Analytics measures visits and game events; Microsoft Clarity records masked interactions; Ahrefs measures traffic. These tools load only after you allow them. Reject or withdraw here at any time.</p>':'<p>Optional analytics is disabled in this environment. No analytics or advertising scripts are loaded.</p>')+'<p>Your choice does not affect gameplay.</p><p>Current analytics preference: <strong>'+analytics.consent+'</strong></p>',button('Reject optional analytics','consent:rejected','primary')+button('Allow optional analytics','consent:accepted'));return;
+  const settings=privacySettings(analytics.consent,analytics.configured);
+  panel(settings.title,settings.body,settings.actions.map(a=>button(a.label,a.action)).join('')+button('Done','close'));return;
  }
  if(modal==='recovery'){
   panel('Start a fresh local record?',`<p>The current local record could not be read. Its original text will be copied to a local recovery key before a fresh record is created. This affects saved progress in this browser only.</p>`,button('Keep existing record','close','primary')+button('Back up and start fresh','recover','',disabled));
