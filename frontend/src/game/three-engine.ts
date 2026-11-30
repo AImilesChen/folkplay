@@ -31,6 +31,7 @@ export class ThreeRapierEngine implements GameEngine {
  constructor(private preloaded?:WorldAssets){}
  readonly available=true;
  private shadowCache=new ShadowCache();private shadowUpdates=0;
+ private motionProbe:{started:number;step:number}|null=null;
  private simulationCache=new SimulationCache();private acceptingThrow=false;private acceptAt=0;private warmup:number|undefined;
  private catchListener:(event:CatchConfirmation)=>void=()=>{};
  onCatch(listener:(event:CatchConfirmation)=>void){this.catchListener=listener;return ()=>{this.catchListener=()=>{};};}
@@ -202,7 +203,10 @@ this.dismissFeedback();this.held!.visible=false;this.ring!.visible=true;this.gui
    const abort=()=>fail(new Error('Original throw remains saved'));
    const flight:Active={sim,input,shot:resume?.shot??'live',notified:false,visualOffset,resolve:v=>{clean();resolve(v);},reject:e=>{clean();reject(e);},finished:false,cancel:abort};
    if(checkpoint)flight.checkpoints=new FlightCheckpoints(checkpoint,fail);
-   this.active=flight;this.previous=0;this.accumulator=0;signal.addEventListener('abort',abort,{once:true});
+   // Advance one fixed step on the first painted flight frame, rather than
+   // drawing the release pose once more while waiting for a second frame.
+   this.active=flight;this.previous=0;this.accumulator=DT;signal.addEventListener('abort',abort,{once:true});
+   const started=Number(this.host?.closest<HTMLElement>('#game-viewport')?.dataset.releaseStartedAt);this.motionProbe=started>0&&performance.now()-started<5000?{started,step:sim.steps}:null;
   });
  }
  feedback(result:ThrowResult,award:Award):void{this.ring!.visible=false;this.extraRings.forEach(r=>{r.visible=false;});this.syncRingTrail();this.syncCrown();if(this.settings.reduceMotion)return;this.actor?.react(award.total>0);const t=this.targets.find(t=>t.id===(result.instance??result.target??result.product));if(t){this.effect={at:performance.now(),position:new T.Vector3(t.x,t.top+t.height*.5,t.z),id:t.kind==='vendor'?null:t.id};if(this.particles)this.particles.visible=award.total>0;}}
@@ -243,6 +247,7 @@ this.dismissFeedback();this.held!.visible=false;this.ring!.visible=true;this.gui
   }else this.actor?.update(Math.min(rawDelta,1),false,this.settings.reduceMotion,this.paused);
   if(this.renderer&&!this.renderer.shadowMap.autoUpdate&&this.renderer.shadowMap.enabled){if(this.shadowCache.changed(this.scene))this.renderer.shadowMap.needsUpdate=true;if(this.renderer.shadowMap.needsUpdate)this.shadowUpdates++;}
   this.renderer?.render(this.scene,this.camera);this.renderTimes.push(performance.now()-start);if(this.renderTimes.length>120)this.renderTimes.shift();
+  if(this.motionProbe&&flight&&flight.sim.steps>this.motionProbe.step&&this.host){this.host.dataset.releaseToMotionMs=(performance.now()-this.motionProbe.started).toFixed(1);this.motionProbe=null;}
   if(this.host&&++this.frameCount%30===0){const mean=(v:number[])=>v.reduce((a,b)=>a+b,0)/Math.max(1,v.length);this.host.dataset.diagnostics=JSON.stringify({physicsVersion:this.version,actorPose:this.actor?.pose,actorMode:this.actor instanceof SpriteVendorActor?'authored-frames':'legacy-3d-rig',guideVisible:this.guide.visible,products:this.targets.filter(t=>t.kind!=='vendor').length,step:this.active?.sim.steps??0,paused:this.paused,frameIntervalMs:+mean(this.frames).toFixed(2),jsFrameMs:+mean(this.renderTimes).toFixed(2),shadowUpdates:this.shadowUpdates,drawCalls:this.renderer?.info.render.calls,triangles:this.renderer?.info.render.triangles,textures:this.renderer?.info.memory.textures,geometries:this.renderer?.info.memory.geometries});}
  };
  private applySpecialPoses(sim:SpecialSimulation,scale:number):void{

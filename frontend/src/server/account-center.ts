@@ -38,6 +38,7 @@ export async function handleAccountCenter(req:Request,env:AuthEnv):Promise<Respo
   const purchases=(await db.prepare("SELECT order_id id,'coin-pack' kind,coins delta,NULL balance,created at FROM billing_grants WHERE user_id=? ORDER BY created DESC LIMIT 30").bind(user.id).all!<CoinActivity>()).results;
   activity=[...activity,...purchases].sort((a,b)=>b.at-a.at).slice(0,30);
  }
- const data:AccountDashboard={user:{id:user.id,name:user.name,emailMasked:maskedEmail(user.email)},progress,updatedAt:saved?.updated||0,detectedCountry,profile,ranks,challenges,activity};
+ const verifiedClassicPoints=env.RANKING_READY==='1'?(await db.prepare("SELECT COALESCE(SUM(score),0) score FROM ranking_rounds WHERE user_id=? AND kind='classic' AND first_at IS NOT NULL AND state<>'unverified'").bind(user.id).first<{score:number}>())?.score??0:null;
+ const data:AccountDashboard={user:{id:user.id,name:user.name,emailMasked:maskedEmail(user.email)},progress,updatedAt:saved?.updated||0,detectedCountry,verifiedClassicPoints,profile,ranks,challenges,activity};
  return json(data);
 }

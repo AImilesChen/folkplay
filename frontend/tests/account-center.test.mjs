@@ -24,6 +24,11 @@ async function fixture(){
  const dashboard=async()=>(await (await handleAccountCenter(request('/api/account/dashboard'),env)).json());
  return {sql,env,state,raw,command,dashboard,race(){race=true;}};
 }
+test('verified account total includes private Classic catches and excludes other users, challenges and unverified history',async()=>{
+ const f=await fixture(),now=Date.now();
+ for(const [id,user,kind,state,score] of [['own','one','classic','complete',2],['hidden','one','classic','abandoned',3],['old','one','classic','unverified',100],['daily','one','daily','complete',80],['other','two','classic','complete',90]])f.sql.prepare("INSERT INTO ranking_rounds(id,user_id,kind,day,physics_version,state,first_at,throws,score,hits,hard_hits,created,updated) VALUES(?,?,?,?, 'rapier-0.21-v11',?,?,20,?,1,0,?,?)").run(id,user,kind,utcDay(now),state,now,score,now,now);
+ const data=await f.dashboard();assert.equal(data.profile,null);assert.equal(data.ranks.total,null);assert.equal(data.verifiedClassicPoints,5);assert.equal(data.progress.scoreBook.totals.classic,0);f.sql.close();
+});
 test('private dashboard requires a session, is no-store and never selects another account from input',async()=>{
  const f=await fixture();const denied=await handleAccountCenter(request('/api/account/dashboard',undefined,false),f.env);assert.equal(denied.status,401);assert.match(denied.headers.get('Cache-Control'),/private, no-store/);assert.match(denied.headers.get('X-Robots-Tag'),/noindex/);
  const res=await handleAccountCenter(request('/api/account/dashboard?user=two'),f.env),data=await res.json();assert.equal(res.status,200);assert.equal(data.user.id,'one');assert.equal(data.user.emailMasked,'o***@private.test');assert(!JSON.stringify(data).includes('two@private.test'));assert(!JSON.stringify(data).includes('one@private.test'));assert.equal((await handleAccountCenter(request('/api/account/dashboard',{}),f.env)).status,405);f.sql.close();
