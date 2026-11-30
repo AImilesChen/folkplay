@@ -3,7 +3,7 @@ import type {RankingEntry,RankingPeriod,RankingProfile} from './ranking.js';
 
 export interface CoinActivity {id:string;kind:string;delta:number;balance:number|null;at:number}
 export interface ChallengeHistory {id:string;day:string;score:number;hits:number;throws:number;state:string;deadline:number|null}
-export interface AccountDashboard {
+export interface AccountDashboard {detectedCountry?:string;
  user:{id:string;name:string;emailMasked:string};progress:Progress;updatedAt:number;
  profile:RankingProfile|null;ranks:Record<RankingPeriod,RankingEntry|null>;
  challenges:ChallengeHistory[];activity:CoinActivity[];

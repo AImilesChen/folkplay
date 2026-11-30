@@ -1,3 +1,4 @@
+import {accountCountry} from './account-country.js';
 import {activeFrame} from '../member-perks.js';
 import {sessionUser} from './auth.js';
 import type {AuthEnv,Statement} from './auth.js';
@@ -23,6 +24,7 @@ export async function handleAccountCenter(req:Request,env:AuthEnv):Promise<Respo
  const db=env.AUTH_DB;
  const saved=await db.prepare('SELECT updated FROM account_users WHERE id=? AND revision=?').bind(user.id,progress.revision).first<{updated:number}>();
  if(!saved)return json({error:'Your save changed while loading. Please check sync again.'},409);
+ const detectedCountry=await accountCountry(req,env,user.id);
  let profile:RankingProfile|null=null;const ranks:AccountDashboard['ranks']={total:null,daily:null,weekly:null};let challenges:ChallengeHistory[]=[];
  if(env.RANKING_READY==='1'){
   const stored=await db.prepare('SELECT public_id,nickname,country,avatar,listed FROM ranking_profiles WHERE user_id=?').bind(user.id).first<RankingProfile&{public_id:string}>();
@@ -36,6 +38,6 @@ export async function handleAccountCenter(req:Request,env:AuthEnv):Promise<Respo
   const purchases=(await db.prepare("SELECT order_id id,'coin-pack' kind,coins delta,NULL balance,created at FROM billing_grants WHERE user_id=? ORDER BY created DESC LIMIT 30").bind(user.id).all!<CoinActivity>()).results;
   activity=[...activity,...purchases].sort((a,b)=>b.at-a.at).slice(0,30);
  }
- const data:AccountDashboard={user:{id:user.id,name:user.name,emailMasked:maskedEmail(user.email)},progress,updatedAt:saved?.updated||0,profile,ranks,challenges,activity};
+ const data:AccountDashboard={user:{id:user.id,name:user.name,emailMasked:maskedEmail(user.email)},progress,updatedAt:saved?.updated||0,detectedCountry,profile,ranks,challenges,activity};
  return json(data);
 }

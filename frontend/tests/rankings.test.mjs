@@ -12,7 +12,7 @@ import {LeaderboardContent,RankingPodium} from '../.compiled/leaderboard-page.js
 const origin='https://folkplay.org',token='c'.repeat(64),today=()=>utcDay(Date.now());
 const hit={product:'bamboo-panda',points:2,steps:300,position:{x:0,y:0,z:0},rotation:{x:0,y:0,z:0,w:1}};
 const miss={...hit,product:null,points:0};
-const request=(path,data,auth=true,extra={})=>new Request(origin+path,{method:data===undefined?'GET':'POST',headers:{...(auth?{Cookie:'__Host-folkplay_session='+token}:{}),...(data===undefined?{}:{Origin:origin,'Content-Type':'application/json','X-FolkPlay-Request':'1'}),...extra},...(data===undefined?{}:{body:JSON.stringify(data)})});
+const request=(path,data,auth=true,extra={})=>Object.assign(new Request(origin+path,{method:data===undefined?'GET':'POST',headers:{...(auth?{Cookie:'__Host-folkplay_session='+token}:{}),...(data===undefined?{}:{Origin:origin,'Content-Type':'application/json','X-FolkPlay-Request':'1'}),...extra},...(data===undefined?{}:{body:JSON.stringify(data)})}),{cf:{country:'HK'}});
 async function fixture(){
  const sql=new DatabaseSync(':memory:');for(const file of ['auth-schema.sql','ranking-schema.sql'])sql.exec(readFileSync(new URL('../worker/'+file,import.meta.url),'utf8'));
  function statement(query,args=[]){return {bind(...params){return statement(query,params);},async first(){return sql.prepare(query).get(...args)||null;},async all(){return {results:sql.prepare(query).all(...args)};},async run(){return {meta:{changes:Number(sql.prepare(query).run(...args).changes)}};}};}
@@ -36,11 +36,22 @@ test('old clients cannot submit new stool-hook scoring throws; no ring is charge
  const f=await fixture();try{await f.profile();await f.command({type:'start',mode:'classic'});const rings=f.state().round.ringsLeft;const response=await f.raw({type:'throw',shot:'old-rule',input:{x:0,power:.2,experience:2,catchRule:3}});assert.equal(response.status,400);assert.equal((await response.json()).code,'rules-changed');assert.equal(f.state().round.ringsLeft,rings);assert.equal(f.state().round.pendingShot,null);}finally{f.sql.close();}
 });
 test('public profile is opt-in, authenticated, same origin and uses safe display data',async()=>{
- const f=await fixture();assert.equal((await handleLeaderboards(request('/api/leaderboards/profile',{},false),f.e)).status,401);assert.equal((await handleLeaderboards(request('/api/leaderboards/profile',{},true,{Origin:'https://evil.test'}),f.e)).status,403);assert.equal((await f.profile({nickname:'test',country:'ZZ',avatar:'bamboo-panda',listed:true})).status,400);assert.equal((await f.profile()).status,200);
+ const f=await fixture();assert.equal((await handleLeaderboards(request('/api/leaderboards/profile',{},false),f.e)).status,401);assert.equal((await handleLeaderboards(request('/api/leaderboards/profile',{},true,{Origin:'https://evil.test'}),f.e)).status,403);assert.equal((await f.profile({nickname:'test',country:'ZZ',avatar:'invalid',listed:true})).status,400);assert.equal((await f.profile()).status,200);
  const board=await f.board();assert.equal(board.profile.country,'HK');assert.equal(board.entries.length,0);assert(!JSON.stringify(board).includes('private@example'));assert(!JSON.stringify(board).includes('Private Google Name'));assert.equal((await handleLeaderboards(request('/api/leaderboards?country=ZZ'),f.e)).status,400);f.sql.close();
 });
-test('legacy personal scores and guest-imported rounds do not create public totals',async()=>{
- const f=await fixture();await f.command({type:'start',mode:'classic'});await f.profile();const shot=await f.shot();await f.command({type:'settle',shot,...hit});assert.equal(f.state().scoreBook.totals.classic,2);assert.equal((await f.board()).entries.length,0);assert.equal(f.replays,0);f.sql.close();
+test('Classic account scores are verified even when a round starts before profile creation',async()=>{
+ const f=await fixture();await f.command({type:'start',mode:'classic'});await f.profile();const shot=await f.shot();await f.command({type:'settle',shot,...hit});assert.equal(f.state().scoreBook.totals.classic,2);assert.equal((await f.board()).entries.length,1);assert.equal(f.replays,1);f.sql.close();
+});
+test('verified points are retained privately before joining and appear immediately after opt-in',async()=>{
+ const f=await fixture();try{await f.command({type:'start',mode:'classic'});const shot=await f.shot();await f.command({type:'settle',shot,...hit});let board=await f.board();assert.equal(board.profile,null);assert.equal(board.verifiedTotal,2);assert.equal(board.players,0);
+ await f.profile({nickname:'Visible Panda',country:'US',avatar:'bamboo-panda',listed:true});board=await f.board();assert.equal(board.mine.score,2);assert.equal(board.profile.country,'HK');assert.equal((await f.board('total','US')).players,0);assert.equal((await f.board('total','HK')).players,1);
+ }finally{f.sql.close();}
+});
+test('existing untracked active Classic round starts verification at its next throw without copying personal history',async()=>{
+ const f=await fixture();try{const now=Date.now(),p=applyCommand(f.state(),{type:'start',mode:'classic'},'old-running',now);p.round.score=20;p.scoreBook.totals.classic=20;
+ f.sql.prepare("UPDATE account_users SET progress=?,revision=? WHERE id='u1'").run(JSON.stringify(p),p.revision);const rings=p.round.ringsLeft,shot=await f.shot();await f.command({type:'settle',shot,...hit});assert.equal(f.state().round.ringsLeft,rings-1);assert.equal(f.state().round.score,22);assert.equal((await f.board()).verifiedTotal,2);
+ await f.profile();assert.equal((await f.board()).mine.score,2);
+ }finally{f.sql.close();}
 });
 test('verified Classic result overrides forged client catch; retries count once and early end keeps points',async()=>{
  const f=await fixture();await f.profile();await f.command({type:'start',mode:'classic'});const shot=await f.shot();assert.deepEqual(f.state().round.pendingThrow.authoritative,hit);

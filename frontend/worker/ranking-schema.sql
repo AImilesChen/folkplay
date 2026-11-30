@@ -3,6 +3,10 @@ CREATE TABLE IF NOT EXISTS ranking_profiles (
  nickname TEXT NOT NULL, nickname_key TEXT NOT NULL UNIQUE, country TEXT NOT NULL,
  avatar TEXT NOT NULL, listed INTEGER NOT NULL DEFAULT 1, created INTEGER NOT NULL, updated INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS account_countries (
+ user_id TEXT PRIMARY KEY REFERENCES account_users(id), country TEXT NOT NULL,
+ source TEXT NOT NULL CHECK(source IN ('registration','first-observed')), created INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS ranking_rounds (
  id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES account_users(id), kind TEXT NOT NULL CHECK(kind IN ('classic','daily')),
  day TEXT NOT NULL, physics_version TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'prepared',

@@ -9,7 +9,7 @@ import {newProgress,applyCommand,utcDay} from '../.compiled/model.js';
 import {AccountContent,AccountProfileForm,CoinActivityContent} from '../.compiled/account-page.js';
 import {loginReturnPath} from '../.compiled/auth-navigation.js';
 const token='c'.repeat(64),origin='https://folkplay.org';
-const request=(path,data,auth=true)=>new Request(origin+path,{method:data===undefined?'GET':'POST',headers:{...(auth?{Cookie:'__Host-folkplay_session='+token}:{}),...(data===undefined?{}:{Origin:origin,'Content-Type':'application/json','X-FolkPlay-Request':'1'})},...(data===undefined?{}:{body:JSON.stringify(data)})});
+const request=(path,data,auth=true)=>Object.assign(new Request(origin+path,{method:data===undefined?'GET':'POST',headers:{...(auth?{Cookie:'__Host-folkplay_session='+token}:{}),...(data===undefined?{}:{Origin:origin,'Content-Type':'application/json','X-FolkPlay-Request':'1'})},...(data===undefined?{}:{body:JSON.stringify(data)})}),{cf:{country:'HK'}});
 async function fixture(){
  const sql=new DatabaseSync(':memory:');for(const file of ['auth-schema.sql','billing-schema.sql','ranking-schema.sql','account-center-schema.sql'])sql.exec(readFileSync(new URL('../worker/'+file,import.meta.url),'utf8'));
  function prepare(query,args=[]){return {bind(...values){return prepare(query,values);},async first(){return sql.prepare(query).get(...args)||null;},async all(){return {results:sql.prepare(query).all(...args)};},async run(){return {meta:{changes:Number(sql.prepare(query).run(...args).changes)}};}};}
@@ -57,7 +57,7 @@ test('legacy score history stays personal; corrupt save is recoverable instead o
  f.sql.prepare("UPDATE account_users SET progress='{}' WHERE id='one'").run();assert.equal((await handleAccountCenter(request('/api/account/dashboard'),f.env)).status,409);f.sql.close();
 });
 test('profile editor is opt-in and account is an allowed in-place OAuth return destination',()=>{
- const html=AccountProfileForm(null);assert(html.includes('name="listed"'));assert(!html.includes('name="listed" checked'));assert(html.includes('Choose country / region'));assert.equal(loginReturnPath('/account/#membership'),'/account/#membership');
+ const html=AccountProfileForm(null);assert(html.includes('name="listed"'));assert(!html.includes('name="listed" checked'));assert(html.includes('Not specified'));assert.equal(loginReturnPath('/account/#membership'),'/account/#membership');
 });
 test('paid test account displays active benefits and enables every avatar frame',async()=>{
  const f=await fixture(),until=Date.now()+30*86400000;f.sql.prepare("INSERT INTO billing_subscriptions VALUES('paid-test','one',?,0,0,?)").run(until,Date.now());

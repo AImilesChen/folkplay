@@ -40,7 +40,7 @@ export async function rankingChange(env:AuthEnv,user:string,current:Progress,nex
   if(after.challenge){
    if(await db.prepare("SELECT id FROM ranking_rounds WHERE user_id=? AND kind='daily' AND day=? AND first_at IS NOT NULL").bind(user,utcDay(time)).first())throw new DomainError('daily-used','Your formal challenge for this UTC day has already started. Resume it or return tomorrow.');
   }
-  if(profile){
+  {
    const rate=await db.prepare('SELECT COUNT(*) n FROM ranking_rounds WHERE user_id=? AND created>?').bind(user,time-3600000).first<{n:number}>();
    if((rate?.n||0)>=120)throw new DomainError('rate','Too many new rounds. Resume your current game or try later.');
    rows.push(gated(`INSERT INTO ranking_rounds(id,user_id,kind,day,physics_version,created,updated) SELECT ?,?,?,?,?,?,? WHERE ${guard}`,after.id,user,after.challenge?'daily':'classic',utcDay(time),after.physicsVersion,time,time));
@@ -51,7 +51,14 @@ export async function rankingChange(env:AuthEnv,user:string,current:Progress,nex
   if(before!.pendingShot)rows.push(gated(`UPDATE ranking_shots SET settled=? WHERE round_id=? AND shot=? AND settled IS NULL AND ${guard}`,time,before!.id,before!.pendingShot));
  }
  if(!before||!after||before.id!==after.id||!['throw','settle'].includes(cmd.type))return rows;
- const round=await rankedRound(env,user,before.id);if(!round)return rows;
+ let round=await rankedRound(env,user,before.id);
+ if(!round&&cmd.type==='throw'&&after.mode==='classic'&&!after.challenge){
+  // Attach an already-running account round from before this release. Earlier
+  // unverified personal points are not copied into the public score.
+  rows.push(gated(`INSERT OR IGNORE INTO ranking_rounds(id,user_id,kind,day,physics_version,created,updated) SELECT ?,?,'classic',?,?,?,? WHERE ${guard}`,after.id,user,utcDay(time),after.physicsVersion,time,time));
+  round={id:after.id,kind:'classic',day:utcDay(time),first_at:null,deadline:null,throws:0,score:0,hits:0,hard_hits:0,streak:0,vendor_hits:0,state:'prepared'};
+ }
+ if(!round)return rows;
  if(cmd.type==='throw'){
   if(round.state==='unverified')return rows;
   const input=after.pendingThrow!;

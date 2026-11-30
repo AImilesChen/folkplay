@@ -1,4 +1,5 @@
 import {coinActivityWrites} from './account-center.js';
+import {accountCountry} from './account-country.js';
 import {createRemoteJWKSet,jwtVerify} from 'jose';
 import type {JWTPayload} from 'jose';
 import {applyCommand,DomainError,newProgress,validProgress} from '../model.js';
@@ -94,7 +95,8 @@ export async function handleAuth(req:Request,env:AuthEnv,deps:{fetch?:typeof fet
    const identity=await (deps.verify||verifyGoogle)(token.id_token,clientId,attempt.nonce);
    stage='account_write';
    await db.prepare('INSERT INTO account_users(id,google_sub,email,name,created,updated) VALUES(?,?,?,?,?,?) ON CONFLICT(google_sub) DO UPDATE SET email=excluded.email,name=excluded.name,updated=excluded.updated').bind(crypto.randomUUID(),identity.sub,String(identity.email).slice(0,320),String(identity.name||'Player').slice(0,120),now,now).run();
-   const user=await db.prepare('SELECT id FROM account_users WHERE google_sub=?').bind(identity.sub).first<{id:string}>();if(!user)return failed('missing_user');
+   const user=await db.prepare('SELECT id,created FROM account_users WHERE google_sub=?').bind(identity.sub).first<{id:string;created:number}>();if(!user)return failed('missing_user');
+   await accountCountry(req,env,user.id,user.created===now?'registration':'first-observed');
    stage='session_write';
    const old=cookie(req,cookieName(url,'session'));if(old)await db.prepare('DELETE FROM account_sessions WHERE token_hash=?').bind(await hash(old)).run();
    const session=random();await db.prepare('INSERT INTO account_sessions(token_hash,user_id,expires) VALUES(?,?,?)').bind(await hash(session),user.id,now+30*86400000).run();
