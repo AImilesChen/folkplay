@@ -14,6 +14,7 @@ import {accountSession,importAccount,accountRemote,logoutAccount} from './accoun
 import type {AccountUser} from './account.js';
 import {availableRings} from './ring-balance.js';
 import {dragAim} from './game/launch.js';
+import {patchGameProgress} from './game/progress-view.js';
 import {createGameShareImage,imageShareData,canShareImage,publishShareCard,platformShareUrl} from './share-image.js';
 import {gameLayout,blocksGameInput,mobileTouchDevice} from './game/device-layout.js';
 import type {GameLayout} from './game/device-layout.js';
@@ -269,7 +270,11 @@ async function transact(cmd:Command,onSuccess?:()=>void):Promise<boolean> {
  if(accountChecking||accountUnavailable){toast(accountChecking?'Checking your account…':'Reconnect your account before changing saved progress.');if(accountUnavailable)openModal('account');return false;}
  if(store.pending){openModal('unknown');return false;}
  busy=true;lastOperation=cmd;if(modal)renderModal();
- try{await store.commit(cmd,id());busy=false;repaint();onSuccess?.();if(route==='/account/')void refreshAccountDashboard();return true;}
+ try{await store.commit(cmd,id());busy=false;
+  if(!inLab&&!physicsLab&&isGame()&&(cmd.type==='throw'||cmd.type==='settle')&&state().round?.status==='active'&&patchGameProgress(site,state())){
+   engine.configureRound?.(state().round);syncTasks();
+  }else repaint();
+  onSuccess?.();if(route==='/account/')void refreshAccountDashboard();return true;}
  catch(error){
   const e=error instanceof DomainError?error:new DomainError('unexpected','The action could not be completed. Your last confirmed record is unchanged.');
   busy=false;success=e.message;
@@ -615,7 +620,10 @@ async function throwRing(x:number,power:number):Promise<void> {
  if(r.pendingThrow){openModal('resume');return;}
  preparingEngine=true;try{await engine.prepare(r.mode,r.id);}catch{viewInterrupted=true;openModal('graphics');return;}finally{preparingEngine=false;}
  if(inputBlocked()||dialog.open||document.hidden)return;
- const shot=id();if(!await transact({type:'throw',shot,input:engine.captureInput?.({x,power,...(r.mode==='magic'?{ringScale}:{})})??{x,power,...(r.mode==='magic'?{ringScale}:{})}}))return;
+ const shot=id();engine.setThrowPending?.(true);
+ let accepted=false;
+ try{accepted=await transact({type:'throw',shot,input:engine.captureInput?.({x,power,...(r.mode==='magic'?{ringScale}:{})})??{x,power,...(r.mode==='magic'?{ringScale}:{})}});}finally{engine.setThrowPending?.(false);}
+ if(!accepted)return;
  if(!inLab){vendorFeedback.beginShot(shot);vendorFeedback.warm();vendorFeedback.playForShot(shot,'throw');}
  const pending=state().round?.pendingThrow;if(pending)await runOriginalThrow(pending);
 }

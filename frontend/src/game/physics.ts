@@ -29,7 +29,9 @@ export class TossSimulation {
   this.world=options.restore?RAPIER.World.restoreSnapshot(options.restore.bytes):options.world??new RAPIER.World({x:0,y:-9.81,z:0});this.world.timestep=DT;
   if(options.restore){
    this.body=this.world.getRigidBody(options.restore.body);
-   this.body.setLinvel(launchVelocity(input),true);
+   const p=drop?.position??launchPosition,a=drop?.tilt??0;
+   this.body.setTranslation(p,true);this.body.setRotation({x:Math.sin(a/2),y:0,z:0,w:Math.cos(a/2)},true);
+   this.body.setLinvel(drop?.velocity??launchVelocity(input),true);this.body.setAngvel(drop?.spin??{x:0,y:drop?0:.35,z:0},true);
    if(options.restore.vendor!==null&&options.restore.vendorBase){
     this.vendorBody=this.world.getRigidBody(options.restore.vendor);this.vendorBase={...options.restore.vendorBase};
     const t=targets.find(t=>t.kind==='vendor')!,x=this.vendorBase.x+vendorOffset(input,0),z=this.vendorBase.z+vendorDepth(input,0);

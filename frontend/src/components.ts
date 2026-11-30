@@ -60,7 +60,7 @@ export const SPECIAL_MODES=[
  {id:'shower',label:'Ring Shower',hint:'Throw 10 rings at once',description:'100 coins buys 300 rings: 30 throws of 10 rings together. Each ring uses real physics and can score one catch. This mode has its own result and does not count toward Classic Toss tasks.'},
  {id:'magic',label:'Magic Ring',hint:'Resize your ring',description:'100 coins per round. Resize with two fingers, the size slider, or [ and ] on a keyboard. One large ring can catch several targets. Clear all 40 prize positions and catch the stallholder 5 times.'},
 ] as const;
-function SpecialRoundControls(s:Progress):string{
+export function SpecialRoundControls(s:Progress):string{
  const r=s.round,active=r?.status==='active';
  const ringIcon='<svg class="control-ring-icon" viewBox="0 0 32 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="16" cy="12" rx="13" ry="8"/><ellipse cx="16" cy="12" rx="10" ry="5"/></svg>';
  const pause=`<button type="button" class="control-key control-pause"${active?' data-action="leave"':' disabled'} title="${active?'Pause':'Start a round by picking up the ring'}" aria-label="Pause game"><span aria-hidden="true">Ⅱ</span></button>`;

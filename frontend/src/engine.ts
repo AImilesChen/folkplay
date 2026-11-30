@@ -18,6 +18,7 @@ export interface GameEngine {
  onCatch?(listener:(event:CatchConfirmation)=>void):()=>void;
  setSpeaking?(active:boolean,readMouth?:()=>number):void;
  setPaused?(paused:boolean):void;
+ setThrowPending?(pending:boolean):void;
  configureRound?(round:Round|null):void;
  configureBooth?(seed:number):void;
  feedback?(result:ThrowResult,award:Award):void;
@@ -43,6 +44,7 @@ export class LiveGameEngine implements GameEngine {
  onCatch(listener:(event:CatchConfirmation)=>void):()=>void{this.catchListener=listener;this.actual?.onCatch?.(listener);return ()=>{this.catchListener=()=>{};this.actual?.onCatch?.(()=>{});};}
  setSpeaking(active:boolean,readMouth?:()=>number):void{this.speech={active,readMouth};this.actual?.setSpeaking?.(active,readMouth);}
  setPaused(paused:boolean):void{this.paused=paused;this.actual?.setPaused?.(paused);}
+ setThrowPending(pending:boolean):void{this.actual?.setThrowPending?.(pending);}
  configureBooth(seed:number):void{this.boothSeed=seed;this.actual?.configureBooth?.(seed);}
  configureRound(round:Round|null):void{this.round=round;this.actual?.configureRound?.(round);}
  feedback(result:ThrowResult,award:Award):void{this.actual?.feedback?.(result,award);}

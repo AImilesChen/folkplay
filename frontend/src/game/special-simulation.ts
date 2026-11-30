@@ -1,6 +1,7 @@
 import {showerLaunches} from './shower-pattern.js';
 import {TossSimulation,launchPosition,launchVelocity} from './physics.js';
 import type {TargetSpec,MeshData,LaunchInput,PhysicalResult,RingOutcome} from './types.js';
+import type {SimulationCache} from './simulation-cache.js';
 
 /** Ten dynamic rings share one Rapier world, including ring-to-ring collisions. */
 export class SpecialSimulation {
@@ -9,14 +10,15 @@ export class SpecialSimulation {
  steps=0;
  private confirmations:Array<{index:number;result:PhysicalResult}>=[];
  readonly modern:boolean;private scale:number;
- constructor(targets:TargetSpec[],meshes:Map<string,MeshData>,input:LaunchInput,shower:boolean,multiHit=false,environmentTargets=targets){
+ constructor(targets:TargetSpec[],meshes:Map<string,MeshData>,input:LaunchInput,shower:boolean,multiHit=false,environmentTargets=targets,cache?:SimulationCache){
   this.scale=input.ringScale??1;this.modern=input.experience===2;targets=targets.map(t=>({...t}));
   const count=shower?10:1,natural=shower&&input.showerPattern===3?showerLaunches(input):null;
   for(let i=0;i<count;i++){
    const legacy=input.showerPattern===1;
    const lane=i%5-2,row=Math.floor(i/5),spread=shower?{...input,x:Math.max(-1,Math.min(1,input.x+lane*.045)),power:Math.max(0,Math.min(1,input.power+row*.045*(legacy?1:-1)))}:input;
    const drop=natural?natural[i]:shower?{position:{x:launchPosition.x+lane*.38,y:launchPosition.y,z:launchPosition.z+row*.38},velocity:launchVelocity(spread),spin:{x:0,y:legacy?0:.35,z:0}}:undefined;
-   const sim=new TossSimulation(targets,meshes,spread,drop,{...(i?{world:this.rings[0]!.world}:{}),scale:input.ringScale??1,multiHit,environmentTargets});
+   const options={scale:input.ringScale??1,multiHit,environmentTargets};
+   const sim=!i&&cache?cache.create(targets,meshes,spread,drop,options):new TossSimulation(targets,meshes,spread,drop,{...(i?{world:this.rings[0]!.world}:{}),...options});
    this.rings.push(sim);this.results.push(null);
   }
  }

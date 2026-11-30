@@ -17,15 +17,18 @@ import {SpecialSimulation} from './special-simulation.js';
 import {RingTrail,ringColor} from './ring-trail.js';
 import {setRingOverlay} from './ring-presentation.js';
 import {WorldAssets} from './world-assets.js';
+import {FlightCheckpoints} from './flight-checkpoints.js';
+import {SimulationCache} from './simulation-cache.js';
 import {isSpecial,isClearing} from '../special-modes.js';
 import {ringShape,retainedInPlay,vendorOffset,vendorDepth,outsideFlight} from './play-space.js';
 import {DT,RING,PHYSICS_VERSION} from './types.js';
 import type {MeshData,PendingThrow,TargetSpec,PhysicsVersion} from './types.js';
 type Sim=TossSimulation|LegacySimulation|SpecialSimulation;
-type Active={input:ThrowInput;shot:string;notified:boolean;sim:Sim;visualOffset:T.Vector3;resolve:(v:ThrowResult)=>void;reject:(e:Error)=>void;checkpoint?:(step:number)=>Promise<void>;writing:boolean};
+type Active={input:ThrowInput;shot:string;notified:boolean;sim:Sim;visualOffset:T.Vector3;resolve:(v:ThrowResult)=>void;reject:(e:Error)=>void;checkpoints?:FlightCheckpoints;finished:boolean;cancel:()=>void};
 export class ThreeRapierEngine implements GameEngine {
  constructor(private preloaded?:WorldAssets){}
  readonly available=true;
+ private simulationCache=new SimulationCache();private acceptingThrow=false;private acceptAt=0;private warmup:number|undefined;
  private catchListener:(event:CatchConfirmation)=>void=()=>{};private lastInstant=false;
  onCatch(listener:(event:CatchConfirmation)=>void){this.catchListener=listener;return ()=>{this.catchListener=()=>{};};}
  captureInput(input:ThrowInput):ThrowInput{return this.version==='rapier-0.21-v11'?{...input,boothSeed:this.round?.boothSeed,experience:2,catchRule:3,...(this.actor instanceof SpriteVendorActor?{vendorMotion:this.round?.challenge||this.settings.reduceMotion?{from:0,to:0}:this.actor.motionInput}:{})}:input;}
@@ -57,7 +60,7 @@ export class ThreeRapierEngine implements GameEngine {
   this.renderer.domElement.addEventListener('webglcontextlost',this.onLost);this.renderer.domElement.addEventListener('webglcontextrestored',this.onRestored);
   this.configure(this.settings);this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(host);this.tick(0);await this.ensureWorld();
  }
- configure(settings:Settings):void{this.settings={...settings};if(this.renderer){this.renderer.setPixelRatio(Math.min(devicePixelRatio,settings.quality==='low'?1:1.5));this.renderer.shadowMap.enabled=settings.quality!=='low';this.resize();}if(settings.reduceMotion)this.dismissFeedback();}
+ configure(settings:Settings):void{this.settings={...settings};if(this.renderer){const ratio=Math.min(devicePixelRatio,settings.quality==='low'?1:1.5);if(this.renderer.getPixelRatio()!==ratio){this.renderer.setPixelRatio(ratio);this.resize();}this.renderer.shadowMap.enabled=settings.quality!=='low';}if(settings.reduceMotion)this.dismissFeedback();}
  configureBooth(seed:number):void{this.boothSeed=seed;this.syncBooth();}
  private syncBooth():void{
   if(this.active||!this.version||!this.originalTargets.length)return;
@@ -65,6 +68,17 @@ export class ThreeRapierEngine implements GameEngine {
   this.targets=boothTargets(this.originalTargets,seed);this.displayedBooth=seed;
   for(const t of this.targets){if(t.kind==='vendor')continue;const g=this.productGroups.get(t.id);if(g){g.position.set(t.x,t.top,t.z);g.userData.baseY=t.top;}}
   if(this.host)this.host.dataset.boothSeed=String(seed);
+  this.scheduleWarmup();
+ }
+ private scheduleWarmup():void{
+  if(this.warmup!==undefined)cancelIdleCallback(this.warmup);
+  if(this.version!==PHYSICS_VERSION||typeof requestIdleCallback!=='function')return;
+  const seed=this.displayedBooth;
+  this.warmup=requestIdleCallback(()=>{
+   this.warmup=undefined;
+   if(this.disposed||this.active||this.acceptingThrow||seed!==this.displayedBooth||this.round&&this.round.mode!=='classic')return;
+   try{const sim=this.simulationCache.create(this.targets.map(t=>({...t})),this.meshes,{x:0,power:0,experience:2,catchRule:3,vendorMotion:{from:0,to:0}});sim.dispose();}catch{this.simulationCache.clear();}
+  });
  }
  configureRound(round:Round|null):void{
   // Closed rounds remain in the score record, but never restore their scene objects.
@@ -151,6 +165,11 @@ export class ThreeRapierEngine implements GameEngine {
    if(bottom<-.97){const projected=this.held.position.clone().project(this.camera);projected.y+=-.97-bottom;this.held.position.copy(projected.unproject(this.camera));}
   }
  }
+ setThrowPending(pending:boolean):void{
+  this.acceptingThrow=pending;this.acceptAt=performance.now();
+  if(this.host)this.host.dataset.throwAcceptance=pending?'pending':'ready';
+  if(!pending&&!this.active)this.aim(this.aimInput);
+ }
  canGrabRing(x:number,y:number):boolean{if(!this.held?.visible||this.active)return false;this.held.updateMatrixWorld(true);const box=new T.Box3().setFromObject(this.held),lo=new T.Vector2(1,1),hi=new T.Vector2(-1,-1);for(const px of [box.min.x,box.max.x])for(const py of [box.min.y,box.max.y])for(const pz of [box.min.z,box.max.z]){const p=new T.Vector3(px,py,pz).project(this.camera);lo.min(new T.Vector2(p.x,p.y));hi.max(new T.Vector2(p.x,p.y));}return x>=lo.x-.08&&x<=hi.x+.08&&y>=lo.y-.10&&y<=hi.y+.10;}
  setSpeaking(active:boolean,readMouth?:()=>number):void{
   this.speaking=active;
@@ -165,13 +184,20 @@ this.lastInstant=false;this.dismissFeedback();this.held!.visible=false;this.ring
   this.extraRings.forEach(r=>{r.visible=false;});
   (this.ring!.material as T.MeshStandardMaterial).color.setHex(ringColor(Math.max(0,(this.round?.throws??1)-(this.round?.mode==='shower'?10:1))));
   const targets=this.targets.map(t=>({...t})).filter(t=>!isClearing(this.round?.mode??'')||!(t.kind==='vendor'?(this.round?.vendorHits??0)>=5:this.round?.cleared?.includes(t.id)));
-  const sim=this.round&&isSpecial(this.round.mode)?new SpecialSimulation(targets,this.meshes,{...input,showerPattern:resume?(resume.showerPattern??1):(input.showerPattern??2)},this.round.mode==='shower',this.round.mode==='magic',this.targets):this.version==='rapier-0.21-v1'?new LegacySimulation(this.targets,this.meshes,input):new TossSimulation(targets,this.meshes,input);
+  const sim=this.round&&isSpecial(this.round.mode)?new SpecialSimulation(targets,this.meshes,{...input,showerPattern:resume?(resume.showerPattern??1):(input.showerPattern??2)},this.round.mode==='shower',this.round.mode==='magic',this.targets,this.simulationCache):this.version==='rapier-0.21-v1'?new LegacySimulation(this.targets,this.meshes,input):this.simulationCache.create(targets,this.meshes,input);
   if(sim instanceof SpecialSimulation)while(this.extraRings.length<sim.rings.length-1){const mesh=this.makeRing(ringColor(this.extraRings.length+1));mesh.visible=false;this.scene.add(mesh);this.extraRings.push(mesh);}
   const replayed=resume?sim.replay(resume.step):null;if(sim instanceof SpecialSimulation)sim.drainConfirmations();
   if(resume&&this.actor instanceof SpriteVendorActor)this.actor.update(0,true,this.settings.reduceMotion,false,true);
   if(replayed){if(sim instanceof SpecialSimulation)this.applySpecialPoses(sim,input.ringScale??1);else this.applyPose(replayed);this.held!.visible=true;sim.dispose();return Promise.resolve({...replayed,landings:replayed.landings??[{position:{...replayed.position},rotation:{...replayed.rotation}}]});}
   const origin=this.version==='rapier-0.21-v1'?legacyPosition:launchPosition,visualOffset=this.held!.position.clone().sub(new T.Vector3(origin.x,origin.y,origin.z));
-  return new Promise((resolve,reject)=>{this.active={sim,input,shot:resume?.shot??'live',notified:false,visualOffset,resolve,reject,checkpoint,writing:false};this.previous=0;this.accumulator=0;signal.addEventListener('abort',()=>{if(this.active?.sim===sim){sim.dispose();this.active=null;this.ring!.visible=false;this.extraRings.forEach(r=>{r.visible=false;});this.aim(this.aimInput);reject(new Error('Original throw remains saved'));}},{once:true});});
+  return new Promise((resolve,reject)=>{
+   const clean=()=>{flight.checkpoints?.cancel();signal.removeEventListener('abort',abort);};
+   const fail=(error:unknown)=>{if(this.active!==flight)return;if(!flight.finished)sim.dispose();flight.finished=true;this.active=null;clean();this.ring!.visible=false;this.extraRings.forEach(r=>{r.visible=false;});this.aim(this.aimInput);reject(error);};
+   const abort=()=>fail(new Error('Original throw remains saved'));
+   const flight:Active={sim,input,shot:resume?.shot??'live',notified:false,visualOffset,resolve:v=>{clean();resolve(v);},reject:e=>{clean();reject(e);},finished:false,cancel:abort};
+   if(checkpoint)flight.checkpoints=new FlightCheckpoints(checkpoint,fail);
+   this.active=flight;this.previous=0;this.accumulator=0;signal.addEventListener('abort',abort,{once:true});
+  });
  }
  feedback(result:ThrowResult,award:Award):void{this.ring!.visible=false;this.extraRings.forEach(r=>{r.visible=false;});this.syncRingTrail();this.syncCrown();if(this.lastInstant||this.settings.reduceMotion)return;this.actor?.react(award.total>0);const t=this.targets.find(t=>t.id===(result.instance??result.target??result.product));if(t){this.effect={at:performance.now(),position:new T.Vector3(t.x,t.top+t.height*.5,t.z),id:t.kind==='vendor'?null:t.id};if(this.particles)this.particles.visible=award.total>0;}}
  dismissFeedback():void{this.effect=null;if(this.particles)this.particles.visible=false;for(const g of this.productGroups.values()){g.position.y=g.userData.baseY;g.rotation.z=0;}}
@@ -187,9 +213,20 @@ this.lastInstant=false;this.dismissFeedback();this.held!.visible=false;this.ring
   if(this.disposed)return;this.raf=requestAnimationFrame(this.tick);if(document.hidden||this.lost){this.previous=0;return;}
   const start=performance.now(),rawDelta=this.previous?(now-this.previous)/1000:0,delta=Math.min(rawDelta,.1);this.previous=now;
   if(rawDelta>0){this.frames.push(rawDelta*1000);if(this.frames.length>120)this.frames.shift();}
-  const flight=this.active;if(flight&&!this.paused&&!flight.writing){this.accumulator+=delta;let count=0;while(this.accumulator>=DT&&count++<12){this.accumulator-=DT;const result=flight.sim.step();
+  const flight=this.active;if(flight&&!this.paused&&!flight.finished){this.accumulator+=delta;let count=0;while(this.accumulator>=DT&&count++<12){this.accumulator-=DT;const result=flight.sim.step();
     if(flight.sim instanceof SpecialSimulation){for(const event of flight.sim.drainConfirmations()){if(event.result.reason==='catch')this.confirmCatch(flight,event.index,event.result);}}
-    if(result){if(!(flight.sim instanceof SpecialSimulation)&&result.reason==='catch')this.confirmCatch(flight,0,result);if(flight.sim instanceof SpecialSimulation)this.applySpecialPoses(flight.sim,this.round?.pendingThrow?.ringScale??1);else this.applyPose(result);flight.sim.dispose();this.active=null;this.held!.visible=true;flight.resolve({...result,landings:result.landings??[{position:{...result.position},rotation:{...result.rotation}}]});break;}if(flight.checkpoint&&flight.sim.steps%60===0){flight.writing=true;flight.checkpoint(flight.sim.steps).then(()=>{flight.writing=false;this.previous=0;this.accumulator=0;}).catch(()=>{if(this.active===flight){flight.sim.dispose();this.active=null;flight.reject(new Error('Checkpoint save failed'));this.listener();}});break;}}if(this.active){if(this.active.sim instanceof SpecialSimulation)this.applySpecialPoses(this.active.sim,this.round?.pendingThrow?.ringScale??1);else this.applyPose({position:this.active.sim.body.translation(),rotation:this.active.sim.body.rotation()});}}
+    if(result){
+     if(!(flight.sim instanceof SpecialSimulation)&&result.reason==='catch')this.confirmCatch(flight,0,result);
+     if(flight.sim instanceof SpecialSimulation)this.applySpecialPoses(flight.sim,this.round?.pendingThrow?.ringScale??1);else this.applyPose(result);
+     flight.finished=true;flight.sim.dispose();
+     void (flight.checkpoints?.finish()??Promise.resolve()).then(()=>{if(this.active!==flight)return;this.active=null;this.held!.visible=true;flight.resolve({...result,landings:result.landings??[{position:{...result.position},rotation:{...result.rotation}}]});},error=>{if(this.active===flight){this.active=null;flight.reject(error);}});
+     break;
+    }
+    if(flight.sim.steps%60===0)flight.checkpoints?.request(flight.sim.steps);
+   }
+   if(this.active&&!this.active.finished){if(this.active.sim instanceof SpecialSimulation)this.applySpecialPoses(this.active.sim,this.round?.pendingThrow?.ringScale??1);else this.applyPose({position:this.active.sim.body.translation(),rotation:this.active.sim.body.rotation()});}
+  }
+  if(this.acceptingThrow&&!flight&&this.held&&!this.paused&&!this.settings.reduceMotion){const t=Math.min(1,(now-this.acceptAt)/120),scale=this.held.userData.baseScale??1;this.held.scale.setScalar(scale*(1-.06*t));this.held.rotation.z=-this.aimInput.x*.10+.10*t;}
   if(this.effect&&!this.paused){const t=(now-this.effect.at)/1000;if(t>1.1)this.dismissFeedback();else{const o=new T.Object3D();for(let i=0;i<72;i++){const a=i*2.39996,s=.45+(i%7)*.11;o.position.copy(this.effect.position).add(new T.Vector3(Math.cos(a)*t*s,t*1.1-.7*t*t,Math.sin(a)*t*s));o.scale.setScalar(Math.max(0,1-t));o.rotation.set(t*3+i,t*2,0);o.updateMatrix();this.particles?.setMatrixAt(i,o.matrix);}if(this.particles)this.particles.instanceMatrix.needsUpdate=true;if(!this.active&&this.effect.id){const g=this.productGroups.get(this.effect.id);if(g)g.position.y=g.userData.baseY+Math.sin(Math.min(t,1)*Math.PI)*.025;}}}
   if(this.actor instanceof SpriteVendorActor){
    if(flight?.input.experience===2&&flight.input.vendorMotion)this.actor.follow(vendorOffset(flight.input,flight.sim.steps),delta,vendorDepth(flight.input,flight.sim.steps));
@@ -244,8 +281,8 @@ this.lastInstant=false;this.dismissFeedback();this.held!.visible=false;this.ring
  debugContext(lost:boolean):void{if(lost)this.renderer?.forceContextLoss();else this.renderer?.forceContextRestore();}
  private onLost=(e:Event):void=>{e.preventDefault();this.lost=true;this.previous=0;this.contextRestored=new Promise(resolve=>{this.restored=resolve;});if(this.host)this.host.dataset.context='lost';this.listener();};
  private onRestored=():void=>{this.lost=false;this.restored?.();this.restored=null;this.contextRestored=null;this.previous=0;if(this.host)this.host.dataset.context='restored';};
- private releaseScene():void{this.ringTrail?.mesh.dispose();this.ringTrail=null;this.extraRings=[];this.actor?.dispose();this.actor=null;this.materialEnvironment?.dispose();this.materialEnvironment=null;this.scene.environment=null;const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>(),textures=new Set<T.Texture>();if(this.scene.background instanceof T.Texture)textures.add(this.scene.background);this.scene.traverse(o=>{if(o instanceof T.Mesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material]){materials.add(m);for(const v of Object.values(m))if(v instanceof T.Texture)textures.add(v);}}});for(const t of textures){const bitmap=t.source.data;t.dispose();if(typeof ImageBitmap!=='undefined'&&bitmap instanceof ImageBitmap)bitmap.close();}for(const g of geometries)g.dispose();for(const m of materials)m.dispose();}
+ private releaseScene():void{if(this.warmup!==undefined){cancelIdleCallback(this.warmup);this.warmup=undefined;}this.simulationCache.clear();this.ringTrail?.mesh.dispose();this.ringTrail=null;this.extraRings=[];this.actor?.dispose();this.actor=null;this.materialEnvironment?.dispose();this.materialEnvironment=null;this.scene.environment=null;const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>(),textures=new Set<T.Texture>();if(this.scene.background instanceof T.Texture)textures.add(this.scene.background);this.scene.traverse(o=>{if(o instanceof T.Mesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material]){materials.add(m);for(const v of Object.values(m))if(v instanceof T.Texture)textures.add(v);}}});for(const t of textures){const bitmap=t.source.data;t.dispose();if(typeof ImageBitmap!=='undefined'&&bitmap instanceof ImageBitmap)bitmap.close();}for(const g of geometries)g.dispose();for(const m of materials)m.dispose();}
  private legacyLowTarget(id:string):T.Group{const g=new T.Group(),add=(v:T.BufferGeometry,c:number)=>g.add(new T.Mesh(v,new T.MeshStandardMaterial({color:c,roughness:.65})));if(id==='market-lantern'){add(new T.SphereGeometry(.078,20,12).scale(1,1.28,1).translate(0,.145,0),0xd52c1b);for(const y of [.04,.251])add(new T.CylinderGeometry(.047,.047,.025,20).translate(0,y,0),0xe6b84d);add(new T.CylinderGeometry(.015,.015,.04,12).translate(0,.02,0),0x9c271c);}else{add(new T.CylinderGeometry(.014,.014,.16,12).translate(0,.08,0),0x9b642a);add(new T.CylinderGeometry(.085,.085,.055,24).rotateX(Math.PI/2).translate(0,.2,0),0xbd3021);}return g;}
- dispose():void{if(this.disposed)return;this.disposed=true;cancelAnimationFrame(this.raf);this.observer?.disconnect();if(this.active){this.active.sim.dispose();this.active.reject(new Error('Original throw remains saved'));this.active=null;}this.releaseScene();this.renderer?.domElement.removeEventListener('webglcontextlost',this.onLost);this.renderer?.domElement.removeEventListener('webglcontextrestored',this.onRestored);this.renderer?.dispose();this.renderer?.domElement.remove();}
+ dispose():void{if(this.disposed)return;this.disposed=true;cancelAnimationFrame(this.raf);this.observer?.disconnect();this.active?.cancel();this.releaseScene();this.renderer?.domElement.removeEventListener('webglcontextlost',this.onLost);this.renderer?.domElement.removeEventListener('webglcontextrestored',this.onRestored);this.renderer?.dispose();this.renderer?.domElement.remove();}
 }
 
