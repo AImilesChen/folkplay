@@ -8,8 +8,25 @@ import {newProgress,applyCommand} from '../.compiled/model.js';
 import {dailyTasks} from '../.compiled/daily-tasks.js';
 import {BILLING_CATALOG} from '../.compiled/billing-catalog.js';
 import {PricingContent} from '../.compiled/pricing-page.js';
-import {requestedTestCheckout} from '../.compiled/billing-client.js';
+import {requestedTestCheckout,checkoutWithRecovery,BillingError} from '../.compiled/billing-client.js';
 const origin='https://preview.folkplay.test',token='b'.repeat(64);
+test('stale expired and failed order IDs recover in the same purchase click',async()=>{
+ for(const status of ['expired','failed']){
+  const f=await fixture(),old=await f.checkout('vip-monthly');f.sql.prepare('UPDATE billing_orders SET status=? WHERE id=?').run(status,old.id);f.sessions.get('cs_test_1').status='expired';
+  const values=new Map([['folkplay.checkout.vip-monthly',old.id]]),storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+  const request=async(path,body)=>{const r=await f.act(path,body),x=await r.json();if(!r.ok)throw new BillingError(x.error,x.code,x.order);return x;};
+  const result=await checkoutWithRecovery('vip-monthly',storage,request);assert.match(result.url,/checkout.stripe.com/);assert.notEqual(result.order,old.id);assert.equal(values.get('folkplay.checkout.vip-monthly'),result.order);assert.equal(f.calls(),2);assert.equal(f.balance().coins,100);f.sql.close();
+ }
+});
+test('paid orders refresh their existing result and never start a second payment',async()=>{
+ const f=await fixture();await vip(f);const old=f.sql.prepare('SELECT id FROM billing_orders').get().id,values=new Map([['folkplay.checkout.vip-monthly',old]]),storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+ const result=await checkoutWithRecovery('vip-monthly',storage,async(path,body)=>{const r=await f.act(path,body),x=await r.json();if(!r.ok)throw new BillingError(x.error,x.code,x.order);return x;});
+ assert.equal(result.processedOrder,old);assert.equal(values.size,0);assert.equal(f.calls(),1);assert.equal((await (await f.act('status')).json()).membership.active,true);f.sql.close();
+});
+test('uncertain provider failures keep the original ID and never automatically create another charge',async()=>{
+ const id='buy-'+crypto.randomUUID(),values=new Map([['folkplay.checkout.coins-300',id]]),storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};let calls=0;
+ await assert.rejects(()=>checkoutWithRecovery('coins-300',storage,async()=>{calls++;throw new BillingError('Provider timed out');}));assert.equal(calls,1);assert.equal(values.get('folkplay.checkout.coins-300'),id);
+});
 test('selected products continue only in an enabled test environment',()=>{
  const base={mode:'test',enabled:true};
  for(const product of BILLING_CATALOG)assert.equal(requestedTestCheckout(origin+'/pricing/?product='+product.id,base)?.id,product.id);

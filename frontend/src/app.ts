@@ -7,7 +7,7 @@ import {LeaderboardContent} from './leaderboard-page.js';
 import type {RankingData,RankingPeriod} from './ranking.js';
 import {GoogleLoginFlow,rememberLoginPosition,takeLoginPosition} from './auth-navigation.js';
 import {PricingContent} from './pricing-page.js';
-import {loadBilling,billingRequest,BillingError,requestedTestCheckout} from './billing-client.js';
+import {loadBilling,billingRequest,BillingError,requestedTestCheckout,checkoutWithRecovery} from './billing-client.js';
 import type {BillingStatus} from './billing-catalog.js';
 import {billingProduct} from './billing-catalog.js';
 import {accountSession,importAccount,accountRemote,logoutAccount} from './account.js';
@@ -825,8 +825,13 @@ async function dispatchBilling(action:string):Promise<void>{
    const result=await billingRequest('portal',{});const target=new URL(String(result.url));if(target.origin!=='https://billing.stripe.com')throw new Error('Invalid billing destination.');location.assign(target.href);return;
   }
   if(action.startsWith('buy:')){
-   const product=action.slice(4),key='folkplay.checkout.'+product;let id=sessionStorage.getItem(key);if(!id){id='buy-'+crypto.randomUUID();sessionStorage.setItem(key,id);}
-   let result;try{result=await billingRequest('checkout',{product,id});}catch(error){if(!(error instanceof BillingError)||error.code!=='replace-order')throw error;id='buy-'+crypto.randomUUID();sessionStorage.setItem(key,id);result=await billingRequest('checkout',{product,id});}const target=new URL(String(result.url));if(target.origin!=='https://checkout.stripe.com')throw new Error('Invalid checkout destination.');if(typeof result.order==='string'&&/^buy-[a-f0-9-]{36}$/.test(result.order))sessionStorage.setItem(key,result.order);location.assign(target.href);return;
+   const result=await checkoutWithRecovery(action.slice(4),sessionStorage);
+   if(typeof result.processedOrder==='string'){
+    const checked=await billingRequest('check-order',{order:result.processedOrder}),order=checked.order as {status:string};
+    await loadAccount();billingStatus=await loadBilling();
+    billingMessage=order.status==='paid'?'Payment already confirmed. Your balance and membership are up to date.':'Previous order: '+order.status.replaceAll('_',' ')+'. You can choose a new purchase.';toast(billingMessage);return;
+   }
+   const target=new URL(String(result.url));if(target.origin!=='https://checkout.stripe.com')throw new Error('Invalid checkout destination.');location.assign(target.href);return;
   }
   if(action.startsWith('check-order:')){
    const result=await billingRequest('check-order',{order:action.slice(12)}),order=result.order as {product:string;status:string};

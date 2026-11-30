@@ -158,7 +158,7 @@ export async function handleBilling(req:Request,env:BillingEnv,deps:{fetch?:type
     previous=await db!.prepare("SELECT * FROM billing_orders WHERE user_id=? AND product='vip-monthly' AND status='pending' AND created>? ORDER BY created DESC LIMIT 1").bind(user.id,now-1800000).first<Order>();
     if(previous)input.id=previous.id;
    }
-   if(previous?.status&&previous.status!=='pending')return response({error:'This order is already processed. Check your orders.'},409);
+   if(previous?.status&&previous.status!=='pending')return response(['expired','failed'].includes(previous.status)?{code:'new-order',error:'Opening a new checkout.'}:{code:'order-complete',order:previous.id,error:'Checking your completed purchase.'},409);
    if(previous?.stripe_session){const session=await stripe('checkout/sessions/'+previous.stripe_session);if(session.status==='open'&&new URL(session.url).origin==='https://checkout.stripe.com'){
     if(session.billing_address_collection==='required'){
      // Stripe must expire the unpaid session first; a completed/concurrent payment must never be replaced.
@@ -168,7 +168,7 @@ export async function handleBilling(req:Request,env:BillingEnv,deps:{fetch?:type
      return response({code:'replace-order',error:'Opening the simplified checkout.'},409);
     }
     return response({url:session.url,order:previous.id});
-   }if(session.status==='complete'){await fulfill(previous.stripe_session);return response({error:'This payment is already complete. Check your order.'},409);}await db!.prepare("UPDATE billing_orders SET status='expired',updated=? WHERE id=?").bind(now,previous.id).run();return response({code:'new-order',error:'This checkout expired. Choose the pack again.'},409);}
+   }if(session.status==='complete'){await fulfill(previous.stripe_session);return response({code:'order-complete',order:previous.id,error:'Checking your completed purchase.'},409);}await db!.prepare("UPDATE billing_orders SET status='expired',updated=? WHERE id=?").bind(now,previous.id).run();return response({code:'new-order',error:'Opening a new checkout.'},409);}
    const count=await db!.prepare('SELECT COUNT(*) n FROM billing_orders WHERE user_id=? AND created>?').bind(user.id,now-3600000).first<{n:number}>();if(!previous&&(count?.n||0)>=5)return response({error:'Too many checkout attempts. Try again later.'},429);
    const priceId=env[product.priceKey]!.trim(),price=await stripe('prices/'+priceId);if(!price.active||!checkPrice(price,product))return response({error:'This product is temporarily unavailable.'},503);
    let customer=await db!.prepare('SELECT stripe_customer FROM billing_customers WHERE user_id=?').bind(user.id).first<{stripe_customer:string}>();
