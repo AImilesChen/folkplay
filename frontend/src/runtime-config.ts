@@ -8,8 +8,10 @@ const config = {
   "region": "Mainland China",
   "contactEmail": "support@folkplay.org",
   "analytics": {
-    "measurementId": null,
-    "enabled": false
+    "measurementId": "G-D7TYKY7K59",
+    "clarityId": "zloza3tjmn",
+    "ahrefsKey": "6/Nff92H8Rk/z9etUibquQ",
+    "enabled": true
   },
   "searchVerification": {
     "google": null,

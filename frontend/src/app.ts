@@ -30,7 +30,7 @@ import type {Command,Mode,Settings,Round} from './model.js';
 import {ProgressStore,STORAGE_KEY,BACKUP_KEY} from './store.js';
 import {ManualFixtureEngine,LiveGameEngine} from './engine.js';
 import type {GameEngine} from './engine.js';
-import {Analytics} from './analytics.js';
+import {Analytics,ANALYTICS_CHOICE_KEY,savedAnalyticsConsent,analyticsChoice} from './analytics.js';
 import CONFIG from './runtime-config.js';
 import type {PendingThrow} from './game/types.js';
 import {VendorFeedback} from './game/vendor-feedback.js';
@@ -78,7 +78,12 @@ const store=new ProgressStore({
 },Date.now(),initialReduce,localTestCredits);
 const engine:GameEngine=inLab?new ManualFixtureEngine():new LiveGameEngine();
 const vendorFeedback=new VendorFeedback(()=>store.state.settings,(active,readMouth)=>engine.setSpeaking?.(active,readMouth));
-const analytics=new Analytics({measurementId:CONFIG.analytics.measurementId??'',preview:CONFIG.stage==='frontend-preview'||!CONFIG.analytics.enabled});
+const analytics=new Analytics({measurementId:CONFIG.analytics.measurementId??'',clarityId:CONFIG.analytics.clarityId,ahrefsKey:CONFIG.analytics.ahrefsKey,siteOrigin:CONFIG.siteOrigin,preview:CONFIG.stage!=='production'||!CONFIG.analytics.enabled});
+function syncAnalyticsNotice():void{
+ let banner=document.getElementById('analytics-notice');
+ if(!analytics.configured||analytics.consent!=='unset'){banner?.remove();return;}
+ if(banner)return;banner=document.createElement('aside');banner.id='analytics-notice';banner.className='analytics-notice';banner.setAttribute('aria-label','Optional analytics');banner.innerHTML='<strong>Help improve FolkPlay</strong><p>Allow Google Analytics, Clarity and Ahrefs to measure visits and interactions? Clarity masks page content. You can change this in Privacy choices.</p><div><button type="button" data-action="consent:rejected">Reject</button><button type="button" data-action="consent:accepted">Allow analytics</button><a href="/privacy#analytics">Details</a></div>';document.body.append(banner);
+}
 let modal='';let busy=false;let filter='all';let returnAction='';let success='';let toastTimer=0;let dragging:{x:number;y:number;time:number;pointer:number}|null=null;
 let currentDay=new Date().toISOString().slice(0,10);
 let lastOperation:Command|null=null;let audio:AudioContext|null=null;
@@ -382,7 +387,7 @@ function renderModal():void {
   panel(unknown?'Checking the original action':'Progress hasn’t been saved',`<div class="notice error" role="alert">${escapeHTML(success||store.message||'This browser could not save the latest game record.')}</div><p>${unknown?'Your result is not confirmed. Check the original request before starting another resource action.':'Your last confirmed record is unchanged. Keep this page open and try again.'}</p>`,button('Check saved record','query-save','primary',disabled)+(!unknown&&lastOperation?button('Retry action','retry-save','',disabled):''));return;
  }
  if(modal==='privacy-choices'){
-  panel('Privacy choices',(analytics.configured?'<p>Optional analytics loads only after you allow it. You can reject it or change your preference here.</p>':'<p>Optional analytics is currently disabled. No analytics or advertising scripts are loaded.</p>')+'<p>Your choice does not affect gameplay.</p><p>Current analytics preference: <strong>'+analytics.consent+'</strong></p>',button('Reject optional analytics','consent:rejected','primary')+button('Allow optional analytics','consent:accepted'));return;
+  panel('Privacy choices',(analytics.configured?'<p>Google Analytics measures visits and game events; Microsoft Clarity records masked interactions; Ahrefs measures traffic. These tools load only after you allow them. Reject or withdraw here at any time.</p>':'<p>Optional analytics is disabled in this environment. No analytics or advertising scripts are loaded.</p>')+'<p>Your choice does not affect gameplay.</p><p>Current analytics preference: <strong>'+analytics.consent+'</strong></p>',button('Reject optional analytics','consent:rejected','primary')+button('Allow optional analytics','consent:accepted'));return;
  }
  if(modal==='recovery'){
   panel('Start a fresh local record?',`<p>The current local record could not be read. Its original text will be copied to a local recovery key before a fresh record is created. This affects saved progress in this browser only.</p>`,button('Keep existing record','close','primary')+button('Back up and start fresh','recover','',disabled));
@@ -394,7 +399,7 @@ async function startMode(mode:Mode,pack?:'rings-20'|'rings-100'):Promise<void> {
  if(isSpecial(mode)||pack){try{await engine.prepare(mode,'');}catch{toast('The game view is not ready. No coins were charged.');return;}}
  const currentRound=state().round,replaceRound=currentRound?.status==='active'&&(currentRound.mode!==mode||!!currentRound.challenge);
  if(replaceRound){flightAbort?.abort();await physicsFlight;vendorFeedback.dismiss();}
- await transact({type:'start',mode,...(pack?{pack}:{}),...(replaceRound?{replaceRound:true}:{})},()=>{if(deviceLayout.startsWith('mobile-')){menuCollapsed=true;syncMenu();}ringScale=1;success='';closeModal();resizeMagicRing(1);if(!inLab)vendorFeedback.play('welcome');});
+ await transact({type:'start',mode,...(pack?{pack}:{}),...(replaceRound?{replaceRound:true}:{})},()=>{if(deviceLayout.startsWith('mobile-')){menuCollapsed=true;syncMenu();}ringScale=1;success='';closeModal();resizeMagicRing(1);if(!inLab)vendorFeedback.play('welcome');analytics.event('game_started',{mode});});
 }
 async function confirmAge():Promise<void> {
  const check=document.querySelector<HTMLInputElement>(dialog.open?'#age-dialog-confirm':'#age-confirm');if(!check?.checked||state().age==='denied')return;
@@ -538,7 +543,7 @@ async function dispatch(action:string):Promise<void> {
  if(action==='query-save'){await querySave();return;}
  if(action==='retry-save'&&lastOperation){const cmd=lastOperation;await transact(cmd,()=>{closeModal();toast('Action saved.');});return;}
  if(action==='privacy-choices'){openModal(action,action);return;}
- if(action.startsWith('consent:')){analytics.setConsent(action.slice(8) as 'accepted'|'rejected');try{localStorage.setItem('folkplay.analytics-choice',analytics.consent);}catch{/* Choice remains effective in this page. */}closeModal();toast('Analytics preference updated.');return;}
+ if(action.startsWith('consent:')){analytics.setConsent(action.slice(8) as 'accepted'|'rejected');try{localStorage.setItem(ANALYTICS_CHOICE_KEY,analyticsChoice(analytics.consent));}catch{/* Choice remains effective in this page. */}closeModal();syncAnalyticsNotice();if(analytics.requiresReload)location.reload();else toast('Analytics preference updated.');return;}
  if(action.startsWith('filter:')){filter=action.slice(7);repaintCollection();return;}
  if(action.startsWith('detail:')){openModal(action,action);return;}
  if(action==='reload-scene'&&!inLab){void mountLiveView();return;}
@@ -663,7 +668,7 @@ async function runOriginalThrow(pending:PendingThrow,preview?:{round:Round;accep
      celebration.dataset.shot=pending.shot;
      setTimeout(()=>{if(celebration.dataset.shot===pending.shot)celebration.hidden=true;},state().settings.reduceMotion?1800:3000);
     }}
-    analytics.event('ring_thrown',{mode:r.mode});if(result.product)analytics.event('ring_hit',{mode:r.mode,product_id:result.product});
+    analytics.event('ring_thrown',{mode:r.mode});if(confirmed)analytics.event('ring_hit',{mode:r.mode,...(result.product?{product_id:result.product}:{})});if(fresh&&confirmed)analytics.event('toy_unlocked',{mode:r.mode});if(state().round?.status==='complete')analytics.event('round_completed',{mode:r.mode,score:state().round!.score});
     if(state().round?.status==='complete')openModal('result');else if(state().round?.status==='expired')openModal('result');else announce(confirmed?`Catch confirmed · +${confirmed.points} points · Round score ${confirmed.score}`:'Ring settled · no points added.');
    }
   }catch{const saved=state().round;if(saved?.status==='active'&&saved.pendingShot){engine.setPaused?.(true);if(!modal)toast('The original throw is saved. Resume it to continue; no extra ring will be charged.');}}
@@ -700,11 +705,12 @@ dialog.addEventListener('cancel',e=>{e.preventDefault();closeModal();});
 window.addEventListener('popstate',()=>{if(returningFromModal){returningFromModal=false;dialog.dataset.navigation='closed';if(queuedNavigation){const url=queuedNavigation;queuedNavigation=null;queuedModal=null;location.assign(url);return;}const next=queuedModal;queuedModal=null;if(next)openModal(next.name,next.trigger);return;}if(dialog.open)closeModal(true);});
 window.addEventListener('resize',()=>{const notice=document.querySelector<HTMLElement>('.preview-notice');if(notice)document.documentElement.style.setProperty('--preview-height',notice.offsetHeight+'px');if(dragging){cancelGesture();announce('Throw cancelled because the viewport changed. No ring was used.');}syncDeviceLayout();});
 touchPointer.addEventListener('change',syncDeviceLayout);
-window.addEventListener('storage',async e=>{if(e.key==='folkplay.account-id'){location.reload();return;}if(e.key===activeProgressKey&&!busy&&!store.pending){try{await store.queryRemote();repaint();if(modal)renderModal();toast('Progress updated from another tab.');}catch{success='Progress could not be read from another tab.';openModal('save-error');}}});
+window.addEventListener('storage',async e=>{if(e.key===ANALYTICS_CHOICE_KEY){analytics.setConsent(savedAnalyticsConsent(e.newValue));syncAnalyticsNotice();if(analytics.requiresReload)location.reload();return;}if(e.key==='folkplay.account-id'){location.reload();return;}if(e.key===activeProgressKey&&!busy&&!store.pending){try{await store.queryRemote();repaint();if(modal)renderModal();toast('Progress updated from another tab.');}catch{success='Progress could not be read from another tab.';openModal('save-error');}}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){syncGamePause();cancelGesture();pageWasHidden=true;vendorFeedback.dismiss();void audio?.suspend();}else{syncDeviceLayout();const day=new Date().toISOString().slice(0,10);if(day!==currentDay){currentDay=day;shareCardUrl='';repaint();if(modal==='daily'||modal==='share')renderModal();}if(pageWasHidden&&isGame()&&isExpired(state().round,Date.now()))openModal('expired');pageWasHidden=false;}});
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)document.body.classList.remove('game-expanded');});
 window.addEventListener('pagehide',()=>{if(sharePreview)URL.revokeObjectURL(sharePreview);shareRequest++;dragging=null;vendorFeedback.dispose();unsubscribeEngine();engine.dispose();});
-try{const saved=localStorage.getItem('folkplay.analytics-choice');if(saved==='accepted'||saved==='rejected')analytics.setConsent(saved);}catch{/* Default remains unset and no tracker loads. */}
+try{const saved=savedAnalyticsConsent(localStorage.getItem(ANALYTICS_CHOICE_KEY));if(saved!=='unset')analytics.setConsent(saved);}catch{/* Default remains unset and no tracker loads. */}
+syncAnalyticsNotice();
 document.addEventListener('input',e=>{const el=e.target as HTMLInputElement;if(el.id==='ring-size')resizeMagicRing(Number(el.value));if(el.id==='throw-power'){if(inputBlocked()||state().round?.pendingShot||dialog.open)return;aim={...aim,power:Number(el.value)/100};refreshAim();}});
 const hadActive=state().round?.status==='active';
 ringScale=state().round?.pendingThrow?.ringScale??state().round?.ringScale??1;
@@ -726,7 +732,7 @@ document.addEventListener('keydown',e=>{
 },true);
 
 function updateAccountUi():void{
- site.querySelectorAll<HTMLElement>('.nav-account').forEach(el=>{el.innerHTML=accountChecking?'Checking…':accountUser?'<img class="ac-nav-avatar" src="'+productById(accountDashboard?.profile?.avatar||'bamboo-panda')!.image+'" width="29" height="29" alt=""><span>My account</span>':'Log in';el.setAttribute('aria-label',accountUser?'My account, '+accountUser.name:'Log in with Google');});
+ site.querySelectorAll<HTMLElement>('.nav-account').forEach(el=>{el.innerHTML=accountChecking?'Checking…':accountUser?'<img class="ac-nav-avatar" src="'+productById(accountDashboard?.profile?.avatar||'bamboo-panda')!.image+'" width="29" height="29" alt=""><span>My account</span>':'Log in';el.setAttribute('aria-label',accountUser?'My account':'Log in with Google');});
  site.querySelectorAll('[data-save-label]').forEach(el=>{el.textContent=accountUser?'Cloud save · '+(accountUnavailable?'Reconnect':'Connected'):'Guest progress · This browser';});
 }
 async function loadAccount():Promise<void>{
