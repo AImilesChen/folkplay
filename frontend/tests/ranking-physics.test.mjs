@@ -22,3 +22,11 @@ test('refreshed booth uses identical live and server collision layouts',async()=
   assert.deepEqual(await replayRankingThrow(binding,input),live);
  }
 });
+test('reused server templates preserve fresh results across changed seeds and moving/stationary vendor inputs',async()=>{
+ const {boothTargets}=await import('../.compiled/game/booth-layout.js'),{replayRankingThrow}=await import('../.compiled/server/ranking-physics.js');
+ await initPhysics();const m=JSON.parse(await readFile('public/assets/game/lineup-v11/manifest.json','utf8')),b=await readFile('public/assets/game/lineup-v11/collision.bin'),buffer=b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),meshes=decodeMeshes(buffer,m.targets),binding={fetch:async req=>new Response(new URL(req.url).pathname.endsWith('.json')?JSON.stringify(m):buffer)};
+ for(const seed of [471,0,471])for(const moving of [true,false])for(let repeat=0;repeat<3;repeat++){
+  const input={x:moving?-.11:.21,power:moving?.12:.4,experience:2,catchRule:3,boothSeed:seed,...(moving?{vendorMotion:{from:.12,to:-.2,route:[{x:.12,z:.15},{x:-.2,z:-.2}]}}:{}),shot:'cached-'+seed,step:0,physicsVersion:'rapier-0.21-v11'};
+  const sim=new TossSimulation(boothTargets(m.targets,seed),meshes,input);let result;try{while(!(result=sim.step())){}}finally{sim.dispose();}assert.deepEqual(await replayRankingThrow(binding,input),result);
+ }
+});
