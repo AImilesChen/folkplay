@@ -67,8 +67,9 @@ async function fixture(){
   if(path.startsWith('subscriptions/'))return Response.json(subs.get(path.split('/')[1]));
   if(path==='checkout/sessions'){
    checkoutCalls++;const p=BILLING_CATALOG.find(p=>e[p.priceKey]===data.get('line_items[0][price]')),id='cs_test_'+checkoutCalls;
-   const session={id,url:'https://checkout.stripe.com/c/pay/'+id,client_reference_id:data.get('client_reference_id'),customer:'cus_fixture',livemode:false,metadata:{folkplay_user:data.get('metadata[folkplay_user]'),folkplay_product:p.id},mode:p.kind,currency:'usd',amount_subtotal:p.cents,amount_total:p.cents,status:'open',payment_status:'unpaid',line_items:{data:[{quantity:1,price:price(p)}]},payment_intent:'pi_'+id};sessions.set(id,session);return Response.json(session);
+   const session={billing_address_collection:data.get('billing_address_collection'),automatic_tax:{enabled:data.get('automatic_tax[enabled]')==='true'},id,url:'https://checkout.stripe.com/c/pay/'+id,client_reference_id:data.get('client_reference_id'),customer:'cus_fixture',livemode:false,metadata:{folkplay_user:data.get('metadata[folkplay_user]'),folkplay_product:p.id},mode:p.kind,currency:'usd',amount_subtotal:p.cents,amount_total:p.cents,status:'open',payment_status:'unpaid',line_items:{data:[{quantity:1,price:price(p)}]},payment_intent:'pi_'+id};sessions.set(id,session);return Response.json(session);
   }
+  if(path.startsWith('checkout/sessions/')&&path.endsWith('/expire')){const session=sessions.get(path.split('/')[2]);if(session.status!=='open')return Response.json({error:{code:'checkout_session_not_open'}},{status:400});session.status='expired';return Response.json(session);}
   if(path.startsWith('checkout/sessions/'))return Response.json(sessions.get(path.split('/')[2]));
   if(path.startsWith('payment_intents/'))return Response.json(intents.get(path.split('/')[1]));
   if(path.startsWith('charges/'))return Response.json(charges.get(path.split('/')[1]));
@@ -84,6 +85,14 @@ async function fixture(){
  return {sql,e,act,checkout,pay,balance,webhook,sessions,intents,subs,charges,price,calls:()=>checkoutCalls};
 }
 async function sign(raw,secret,stamp=Math.floor(Date.now()/1000)){const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);const signature=await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(stamp+'.'+raw));return 't='+stamp+',v1='+Buffer.from(signature).toString('hex');}
+test('new checkouts request minimum billing fields while preserving automatic tax',async()=>{
+ const f=await fixture();for(const product of ['coins-300','vip-monthly']){const order=await f.checkout(product),session=[...f.sessions.values()].find(s=>s.client_reference_id===order.id);assert.equal(session.billing_address_collection,'auto');assert.equal(session.automatic_tax.enabled,true);}f.sql.close();
+});
+test('an old full-address unpaid session is expired before replacement',async()=>{
+ const f=await fixture(),order=await f.checkout('vip-monthly'),session=[...f.sessions.values()][0];session.billing_address_collection='required';
+ const response=await f.act('checkout',{product:'vip-monthly',id:order.id});assert.equal(response.status,409);assert.equal((await response.json()).code,'replace-order');assert.equal(session.status,'expired');assert.equal(f.balance().coins,100);
+ const next=await f.checkout('vip-monthly');assert.notEqual(next.order,order.order);assert.equal([...f.sessions.values()][1].billing_address_collection,'auto');f.sql.close();
+});
 test('buying Plus from a new tab resumes the same unpaid Checkout instead of blocking the button',async()=>{
  const f=await fixture(),original=await f.checkout('vip-monthly'),retry=await f.act('checkout',{product:'vip-monthly',id:'buy-'+crypto.randomUUID()});
  assert.equal(retry.status,200);const result=await retry.json();assert.equal(result.order,original.order);assert.equal(result.url,original.url);assert.equal(f.calls(),1);assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM billing_orders').get().n,1);assert.equal(f.balance().coins,100);f.sql.close();
