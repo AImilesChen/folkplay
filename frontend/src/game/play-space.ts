@@ -26,7 +26,7 @@ export function vendorOffset(input:LaunchInput,step:number):number{
 export function vendorDepth(input:LaunchInput,step:number):number{return input.vendorMotion?.route?walkPose(input.vendorMotion.route,step*DT).z:0;}
 export function validExperience(input:LaunchInput):boolean{
  if(input.boothSeed!==undefined&&!validBoothSeed(input.boothSeed))return false;
- if(input.catchRule!==undefined&&![2,3].includes(input.catchRule))return false;if(input.scatterSeed!==undefined&&(!Number.isInteger(input.scatterSeed)||input.scatterSeed<0||input.scatterSeed>4294967295))return false;
+ if(input.catchRule!==undefined&&![2,3,4].includes(input.catchRule))return false;if(input.scatterSeed!==undefined&&(!Number.isInteger(input.scatterSeed)||input.scatterSeed<0||input.scatterSeed>4294967295))return false;
  const p=input.vendorMotion;if(input.experience!==undefined&&input.experience!==2)return false;if(!p)return true;
  if(input.experience!==2||!Number.isFinite(p.from)||!Number.isFinite(p.to))return false;
  if(!p.route)return Math.abs(p.from)<=.42&&Math.abs(p.to)<=.42;

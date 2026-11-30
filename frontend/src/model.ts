@@ -174,14 +174,14 @@ export function applyCommand(previous:Progress,cmd:Command,id:string,time:number
   if(!cmd.shot||r.pendingShot||r.lastShot===cmd.shot)throw new DomainError('pending-shot','Only one unsettled ring is allowed.');
   const count=r.mode==='shower'?SPECIAL_RULES.shower.perThrow:1;
   if(!isClearing(r.mode)){if(r.ringsLeft<count)throw new DomainError('no-rings','No rings left in this round.');r.ringsLeft-=count;}
-  const input=r.challenge?{x:cmd.input?.x??0,power:cmd.input?.power??.5,experience:2 as const,catchRule:3 as const,vendorMotion:{from:0,to:0}}:{...(cmd.input??{x:0,power:.5})};if(!Number.isFinite(input.x)||Math.abs(input.x)>1||!Number.isFinite(input.power)||input.power<0||input.power>1)throw new DomainError('input','Invalid throw input.');
+  const input=r.challenge?{x:cmd.input?.x??0,power:cmd.input?.power??.5,experience:2 as const,catchRule:4 as const,vendorMotion:{from:0,to:0}}:{...(cmd.input??{x:0,power:.5})};if(!Number.isFinite(input.x)||Math.abs(input.x)>1||!Number.isFinite(input.power)||input.power<0||input.power>1)throw new DomainError('input','Invalid throw input.');
   if(r.boothSeed)input.boothSeed=r.boothSeed;else delete input.boothSeed;
   if(!validExperience(input))throw new DomainError('input','Invalid saved motion.');
   if(input.showerPattern!==undefined&&(r.mode!=='shower'||![2,3].includes(input.showerPattern)))throw new DomainError('input','Invalid shower pattern.');
   if(input.ringScale!==undefined&&(r.mode!=='magic'||!Number.isFinite(input.ringScale)||input.ringScale<SPECIAL_RULES.magic.minScale||input.ringScale>SPECIAL_RULES.magic.maxScale))throw new DomainError('input','Invalid ring size.');
   if(r.mode==='magic')r.ringScale=input.ringScale??1;
   if(r.challenge&&r.challenge.firstAt===0){r.challenge.firstAt=time;r.challenge.deadline=time+900000;}
-  r.throws+=count;r.pendingShot=cmd.shot;r.pendingThrow={...input,...(r.mode==='shower'?{showerPattern:3 as const,scatterSeed:shotSeed(cmd.shot),catchRule:3 as const}:{}),shot:cmd.shot,step:0,physicsVersion:r.physicsVersion??'rapier-0.21-v1'};if(r.mode==='classic'&&!r.challenge)s.daily.throws++;break;
+  r.throws+=count;r.pendingShot=cmd.shot;r.pendingThrow={...input,...(r.mode==='shower'?{showerPattern:3 as const,scatterSeed:shotSeed(cmd.shot),catchRule:(r.physicsVersion===PHYSICS_VERSION?4:3) as 3|4}:{}),shot:cmd.shot,step:0,physicsVersion:r.physicsVersion??'rapier-0.21-v1'};if(r.mode==='classic'&&!r.challenge)s.daily.throws++;break;
  }
  case 'checkpoint':{const r=s.round;if(!r||!r.pendingThrow||r.pendingShot!==cmd.shot||!integer(cmd.step)||cmd.step<r.pendingThrow.step||cmd.step>2160)throw new DomainError('checkpoint','Invalid original-throw checkpoint.');r.pendingThrow.step=cmd.step;break;}
  case 'settle':{

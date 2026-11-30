@@ -16,6 +16,7 @@ import {availableRings} from './ring-balance.js';
 import {dragAim} from './game/launch.js';
 import {patchGameProgress} from './game/progress-view.js';
 import {ThrowAcceptance} from './game/throw-acceptance.js';
+import {settledFeedback} from './game/settled-feedback.js';
 import {createGameShareImage,imageShareData,canShareImage,publishShareCard,platformShareUrl} from './share-image.js';
 import {gameLayout,blocksGameInput,mobileTouchDevice} from './game/device-layout.js';
 import type {GameLayout} from './game/device-layout.js';
@@ -75,13 +76,7 @@ const store=new ProgressStore({
  write(value){if(inLab&&fault==='fail'){fault='none';throw new Error('Test write failure');}localStorage.setItem(activeProgressKey,value);if(inLab&&fault==='unknown'){fault='none';unreadable=true;throw new Error('Test confirmation unavailable');}}
 },Date.now(),initialReduce,localTestCredits);
 const engine:GameEngine=inLab?new ManualFixtureEngine():new LiveGameEngine();
-let instantShot='';let celebrationTimer=0;
 const vendorFeedback=new VendorFeedback(()=>store.state.settings,(active,readMouth)=>engine.setSpeaking?.(active,readMouth));
-engine.onCatch?.(event=>{
- instantShot=event.shot;const head=event.catches.some(c=>c.target),points=event.catches.reduce((n,c)=>n+c.points,0);
- if(!inLab){vendorFeedback.playForShot(event.shot,head?'head':'catch');if(state().settings.sound)soundCheck();}
- const el=document.getElementById('catch-feedback');if(el){el.hidden=false;el.querySelector('strong')!.textContent='+'+points;el.querySelector('span')!.textContent=event.catches.length>1?event.catches.length+' CATCHES':'NICE CATCH';clearTimeout(celebrationTimer);celebrationTimer=window.setTimeout(()=>{el.hidden=true;},state().settings.reduceMotion?650:1000);}
-});
 const analytics=new Analytics({measurementId:CONFIG.analytics.measurementId??'',preview:CONFIG.stage==='frontend-preview'||!CONFIG.analytics.enabled});
 let modal='';let busy=false;let filter='all';let returnAction='';let success='';let toastTimer=0;let dragging:{x:number;y:number;time:number;pointer:number}|null=null;
 let currentDay=new Date().toISOString().slice(0,10);
@@ -651,15 +646,23 @@ async function runOriginalThrow(pending:PendingThrow,preview?:{round:Round;accep
    const result=authoritative?{...authoritative,landings:[{position:authoritative.position,rotation:authoritative.rotation}]}:predicted;
    if(state().round?.id!==r.id||state().round?.pendingShot!==pending.shot||state().round?.status!=='active')return;
    const fresh=!!result.product&&!state().collection[result.product];
+   const before=structuredClone(state().round!);
    if(await transact({type:'settle',shot:pending.shot,...result})){
-    const award=state().round!.lastAward!;engine.feedback?.(result,award);
-    const head=result.target==='vendor-head',headCount=state().round?.vendorHits??0;
+    const award=state().round!.lastAward!,confirmed=settledFeedback(before,state().round,pending.shot);engine.feedback?.(result,award);
+    const head=award.kind==='vendor',headCount=state().round?.vendorHits??0;
     const missEvent=result.position?Math.abs(result.position.x)>1.8?'miss-wide':result.position.z>1.65?'miss-short':result.position.z< -2.6?'miss-long':'miss':'miss';
-    if(!inLab&&instantShot!==pending.shot)vendorFeedback.playForShot(pending.shot,head?(headCount>=5?'crown':headCount>1?'repeat-head':'head'):result.product?(result.points>=5?'rare-catch':fresh&&r.mode==='classic'?'new-collection':'catch'):missEvent);
-    if((result.product||head)&&instantShot!==pending.shot)soundCheck();
-    const celebration=document.getElementById('catch-feedback');if(celebration&&(result.product||head)&&instantShot!==pending.shot){celebration.hidden=false;const title=celebration.querySelector('strong')!,detail=celebration.querySelector('span')!;title.textContent=award.headCapped?'Ring crown!':`+${award.total}`;detail.textContent=award.headCapped?'Five scored head catches reached. This ring is just for fun.':award.bonus?`${award.streak} HIT STREAK · +${award.bonus} bonus`:head?'You caught the stallholder!':fresh&&r.mode==='classic'?'NEW KEEPSAKE':'NICE CATCH';setTimeout(()=>{celebration.hidden=true;},state().settings.reduceMotion?700:1800);}
+    if(!inLab)vendorFeedback.playForShot(pending.shot,confirmed?(head?(headCount>=5?'crown':headCount>1?'repeat-head':'head'):award.base>=5?'rare-catch':fresh&&r.mode==='classic'?'new-collection':'catch'):missEvent);
+    if(confirmed)soundCheck();
+    const celebration=document.getElementById('catch-feedback');
+    if(celebration){celebration.hidden=!confirmed;if(confirmed){
+     celebration.querySelector('strong')!.textContent=`+${confirmed.points}`;
+     const name=head?'The stallholder':productById(result.product??'')?.name??'Confirmed catches';
+     celebration.querySelector('span')!.textContent=`${name} · Round score ${confirmed.score}${award.bonus?' · Streak bonus +'+award.bonus:''}`;
+     celebration.dataset.shot=pending.shot;
+     setTimeout(()=>{if(celebration.dataset.shot===pending.shot)celebration.hidden=true;},state().settings.reduceMotion?1800:3000);
+    }}
     analytics.event('ring_thrown',{mode:r.mode});if(result.product)analytics.event('ring_hit',{mode:r.mode,product_id:result.product});
-    if(state().round?.status==='complete')openModal('result');else if(state().round?.status==='expired')openModal('result');else announce(result.product||head?`Catch confirmed · +${award.total} points`:'Ring settled · no catch.');
+    if(state().round?.status==='complete')openModal('result');else if(state().round?.status==='expired')openModal('result');else announce(confirmed?`Catch confirmed · +${confirmed.points} points · Round score ${confirmed.score}`:'Ring settled · no points added.');
    }
   }catch{const saved=state().round;if(saved?.status==='active'&&saved.pendingShot){engine.setPaused?.(true);if(!modal)toast('The original throw is saved. Resume it to continue; no extra ring will be charged.');}}
  })().finally(()=>{physicsFlight=null;flightAbort=null;});return physicsFlight;

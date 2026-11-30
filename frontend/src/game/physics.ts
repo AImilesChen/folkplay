@@ -11,12 +11,13 @@ export function ringIsAround(position:Vec3,rotation:{x:number;y:number;z:number;
  const upY=1-2*(rotation.x*rotation.x+rotation.z*rotation.z),minY=target.catchMinY??target.top+.006,maxY=target.catchMaxY??target.top+.047;
  return Math.abs(upY)>(target.kind==='vendor'?.70:.94)&&Math.hypot(velocity.x,velocity.y,velocity.z)<.045&&Math.hypot(spin.x,spin.y,spin.z)<.22&&position.y>=minY&&position.y<=maxY&&Math.hypot(position.x-(target.catchX??target.x),position.z-(target.catchZ??target.z))+target.radius<=RING.inner*scale;
 }
-export function magicRingIsAround(p:Vec3,q:{x:number;y:number;z:number;w:number},v:Vec3,w:Vec3,t:TargetSpec,scale:number):boolean{
+export function magicRingIsAround(p:Vec3,q:{x:number;y:number;z:number;w:number},v:Vec3,w:Vec3,t:TargetSpec,scale:number,allowSeat=true):boolean{
  if(t.kind==='vendor'||scale<=1.1)return ringIsAround(p,q,v,w,t,scale);
  const nx=2*(q.x*q.y-q.z*q.w),ny=1-2*(q.x*q.x+q.z*q.z),nz=2*(q.y*q.z+q.x*q.w);
  if(Math.abs(ny)<.70||Math.hypot(v.x,v.y,v.z)>=.045||Math.hypot(w.x,w.y,w.z)>=.22)return false;
  const dx=(t.catchX??t.x)-p.x,dz=(t.catchZ??t.z)-p.z,dy=-(nx*dx+nz*dz)/ny,planeY=p.y+dy;
  if(planeY<.006||planeY>t.top+t.height-.006)return false;
+ if(!allowSeat&&planeY<t.top+.004)return false;
  const radius=planeY<t.top?Math.max(t.radius,(t.stoolSize??.40)/Math.SQRT2):t.radius;
  return Math.hypot(dx,dy,dz)+radius<=RING.inner*scale;
 }
@@ -72,7 +73,7 @@ export class TossSimulation {
    // Large rings may rest across unequal stool heights. Intersect each target's
    // vertical column with the ring plane; a touch or an upright ring is no catch.
    const scale=this.options.scale??1,catchScale=this.input.experience===2?ringShape(scale).inner/RING.inner:scale;
-   const original=this.options.multiHit?magicRingIsAround(p,q,v,w,t,catchScale):ringIsAround(p,q,v,w,t,catchScale);
+   const original=this.options.multiHit?magicRingIsAround(p,q,v,w,t,catchScale,this.input.catchRule!==4):ringIsAround(p,q,v,w,t,catchScale);
    const around=original||(this.input.catchRule!==undefined&&t.kind!=='vendor'&&(sectionIsCaught(p,q,v,w,t,this.meshes.get(t.id)!,scale,this.input.catchRule)||(this.input.catchRule===3&&seatIsCaught(p,q,v,w,t,scale))));
    const seconds=around?(this.stable.get(t.id)??0)+DT:0;
    this.stable.set(t.id,seconds);if(seconds>=.45){if(!this.options.multiHit)return this.finish(t,'catch',seconds);caught.push(t);}

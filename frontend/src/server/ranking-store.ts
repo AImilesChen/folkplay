@@ -16,6 +16,7 @@ async function storedResult(env:AuthEnv,user:string,round:Round,shot:string):Pro
  return value?JSON.parse(value.result):null;
 }
 export async function authoritativeCommand(env:AuthEnv,user:string,current:Progress,cmd:Command):Promise<Command>{
+ if(cmd.type==='throw'&&current.round?.physicsVersion==='rapier-0.21-v11'&&cmd.input?.experience===2&&cmd.input.catchRule!==4)throw new DomainError('rules-changed','Refresh the game to use the updated prize-only catch rule. No ring was used.');
  if(cmd.type==='throw'&&current.round?.boothSeed&&cmd.input?.boothSeed!==current.round.boothSeed)throw new DomainError('layout-changed','The booth layout changed. Reload the game before throwing. No ring was used.');
  if(cmd.type==='throw'&&current.round)return {...cmd,input:{...(cmd.input||{x:0,power:.5}),boothSeed:current.round.challenge?undefined:current.round.boothSeed}};
  if(cmd.type==='expire'&&current.round?.challenge&&current.round.status==='complete')return {type:'leave',discardPending:true};
@@ -54,7 +55,7 @@ export async function rankingChange(env:AuthEnv,user:string,current:Progress,nex
  if(cmd.type==='throw'){
   if(round.state==='unverified')return rows;
   const input=after.pendingThrow!;
-  if(input.physicsVersion!=='rapier-0.21-v11'||input.experience!==2||input.catchRule!==3){
+  if(input.physicsVersion!=='rapier-0.21-v11'||input.experience!==2||![3,4].includes(input.catchRule??0)){
    if(before.challenge)throw new DomainError('result','This challenge requires the current fixed physics version.');
    rows.push(gated(`UPDATE ranking_rounds SET state='unverified',updated=? WHERE id=? AND ${guard}`,time,round.id));return rows;
   }

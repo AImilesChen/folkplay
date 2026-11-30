@@ -26,11 +26,14 @@ async function fixture(){
  const raw=async(command,{id=crypto.randomUUID(),revision=state().revision}={})=>handleAuth(request('/api/account/command',{command,id,revision}),e,{replay:async()=>{replays++;return result;}});
  const command=async(command,options)=>{const response=await raw(command,options);assert.equal(response.status,200,JSON.stringify(await response.clone().json()));return (await response.json()).progress;};
  const board=async(period='total',country='')=>(await (await handleLeaderboards(request('/api/leaderboards?period='+period+'&country='+country),e)).json());
- const shot=async(value=hit)=>{result=value;const shot=crypto.randomUUID();await command({type:'throw',shot,input:{x:0,power:.5,experience:2,catchRule:3,vendorMotion:{from:0,to:0}}});return shot;};
+ const shot=async(value=hit)=>{result=value;const shot=crypto.randomUUID();await command({type:'throw',shot,input:{x:0,power:.5,experience:2,catchRule:4,vendorMotion:{from:0,to:0}}});return shot;};
  return {sql,e,state,profile,raw,command,board,shot,get replays(){return replays;},race(){concurrent=true;},setResult(value){result=value;}};
 }
 test('country and avatar catalog, nickname validation, UTC Monday boundary',()=>{
  for(const avatar of RANK_AVATARS)assert(productById(avatar));assert(validCountry('HK'));assert(validCountry('TW'));assert(!validCountry('ZZ'));assert(!validCountry('hk'));assert.equal(publicNickname('<script>'),null);assert.equal(publicNickname(' Admin '),null);assert.equal(publicNickname('  Panda   88 '),'Panda 88');assert.equal(weekStart(Date.UTC(2026,10,29)),'2026-11-23');
+});
+test('old clients cannot submit new stool-hook scoring throws; no ring is charged',async()=>{
+ const f=await fixture();try{await f.profile();await f.command({type:'start',mode:'classic'});const rings=f.state().round.ringsLeft;const response=await f.raw({type:'throw',shot:'old-rule',input:{x:0,power:.2,experience:2,catchRule:3}});assert.equal(response.status,400);assert.equal((await response.json()).code,'rules-changed');assert.equal(f.state().round.ringsLeft,rings);assert.equal(f.state().round.pendingShot,null);}finally{f.sql.close();}
 });
 test('public profile is opt-in, authenticated, same origin and uses safe display data',async()=>{
  const f=await fixture();assert.equal((await handleLeaderboards(request('/api/leaderboards/profile',{},false),f.e)).status,401);assert.equal((await handleLeaderboards(request('/api/leaderboards/profile',{},true,{Origin:'https://evil.test'}),f.e)).status,403);assert.equal((await f.profile({nickname:'test',country:'ZZ',avatar:'bamboo-panda',listed:true})).status,400);assert.equal((await f.profile()).status,200);
@@ -49,7 +52,7 @@ test('Classic total ties share ranks, country filter works, hidden profiles disa
  let board=await f.board();assert.equal(board.players,2);assert.deepEqual(board.entries.map(e=>e.rank),[1,1]);board=await f.board('total','HK');assert.equal(board.players,1);assert.equal(board.entries[0].country,'HK');await f.profile({nickname:'Test Panda',country:'HK',avatar:'bamboo-panda',listed:false});assert.equal((await f.board()).players,1);assert.equal((await f.board()).mine,null);f.sql.close();
 });
 test('concurrent progress revision prevents leaderboard writes atomically',async()=>{
- const f=await fixture();await f.profile();await f.command({type:'start',mode:'classic'});f.race();assert.equal((await f.raw({type:'throw',shot:'race',input:{x:0,power:.5,experience:2,catchRule:3,vendorMotion:{from:0,to:0}}})).status,409);assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM ranking_shots').get().n,0);assert.equal(f.sql.prepare('SELECT throws FROM ranking_rounds').get().throws,0);f.sql.close();
+ const f=await fixture();await f.profile();await f.command({type:'start',mode:'classic'});f.race();assert.equal((await f.raw({type:'throw',shot:'race',input:{x:0,power:.5,experience:2,catchRule:4,vendorMotion:{from:0,to:0}}})).status,409);assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM ranking_shots').get().n,0);assert.equal(f.sql.prepare('SELECT throws FROM ranking_rounds').get().throws,0);f.sql.close();
 });
 test('daily allocation is independent; preview does not consume attempt; first accepted throw does',async()=>{
  const f=await fixture();assert.equal((await f.raw({type:'challenge-start'})).status,400);await f.profile();const before=f.state();await f.command({type:'challenge-start'});assert.equal(f.state().coins,before.coins);assert.equal(f.state().inventory,before.inventory);assert.equal(availableRings(f.state()),before.inventory);assert.equal((await f.board()).challenge.started,false);
@@ -89,7 +92,7 @@ test('Top 100 pagination keeps own rank beyond the page and historical weekly su
 });
 test('disabled ranking does not break ordinary account play and challenge input ignores advantages',async()=>{
  const f=await fixture();f.e.RANKING_READY='0';await f.command({type:'start',mode:'classic'});const shot=await f.shot();await f.command({type:'settle',shot,...hit});assert.equal(f.replays,0);assert.equal(f.state().round.score,2);assert.equal((await f.raw({type:'challenge-start',replaceRound:true})).status,400);f.sql.close();
- const time=Date.now();let p=applyCommand(newProgress(time),{type:'age',value:'accepted'},'age',time);p=applyCommand(p,{type:'challenge-start'},'daily',time);p=applyCommand(p,{type:'throw',shot:'fair',input:{x:.1,power:.3,ringScale:3,vendorMotion:{from:.42,to:-.42}}},'throw',time);assert.deepEqual(p.round.pendingThrow.vendorMotion,{from:0,to:0});assert.equal(p.round.pendingThrow.ringScale,undefined);assert.equal(p.round.pendingThrow.experience,2);assert.equal(p.round.pendingThrow.catchRule,3);
+ const time=Date.now();let p=applyCommand(newProgress(time),{type:'age',value:'accepted'},'age',time);p=applyCommand(p,{type:'challenge-start'},'daily',time);p=applyCommand(p,{type:'throw',shot:'fair',input:{x:.1,power:.3,ringScale:3,vendorMotion:{from:.42,to:-.42}}},'throw',time);assert.deepEqual(p.round.pendingThrow.vendorMotion,{from:0,to:0});assert.equal(p.round.pendingThrow.ringScale,undefined);assert.equal(p.round.pendingThrow.experience,2);assert.equal(p.round.pendingThrow.catchRule,4);
 });
 
 test('podium displays real leading players, keeps shared ranks and labels vacant places',()=>{
@@ -103,8 +106,8 @@ test('podium displays real leading players, keeps shared ranks and labels vacant
 test('ranked replay uses the saved layout and rejects stale or tampered layouts before spending a ring',async()=>{
  const f=await fixture();await f.profile();await f.command({type:'refresh-booth'});const seed=f.state().boothSeed;
  await f.command({type:'start',mode:'classic'});let seen;
- for(const boothSeed of [undefined,999]){const denied=await f.raw({type:'throw',shot:'tampered',input:{x:0,power:.5,experience:2,catchRule:3,boothSeed}});assert.equal(denied.status,400);assert.equal(f.state().round.throws,0);}
- const response=await handleAuth(request('/api/account/command',{command:{type:'throw',shot:'layout-check',input:{x:0,power:.5,experience:2,catchRule:3,boothSeed:seed,vendorMotion:{from:0,to:0}}},id:'layout-throw',revision:f.state().revision}),f.e,{replay:async(_assets,input)=>{seen=input.boothSeed;return miss;}});
+ for(const boothSeed of [undefined,999]){const denied=await f.raw({type:'throw',shot:'tampered',input:{x:0,power:.5,experience:2,catchRule:4,boothSeed}});assert.equal(denied.status,400);assert.equal(f.state().round.throws,0);}
+ const response=await handleAuth(request('/api/account/command',{command:{type:'throw',shot:'layout-check',input:{x:0,power:.5,experience:2,catchRule:4,boothSeed:seed,vendorMotion:{from:0,to:0}}},id:'layout-throw',revision:f.state().revision}),f.e,{replay:async(_assets,input)=>{seen=input.boothSeed;return miss;}});
  assert.equal(response.status,200);assert.equal(seen,seed);assert.equal(f.state().round.pendingThrow.boothSeed,seed);
  await f.command({type:'settle',shot:'layout-check',...miss});await f.command({type:'leave'});await f.command({type:'challenge-start'});
  assert.equal(f.state().round.boothSeed,undefined);assert.equal((await f.raw({type:'refresh-booth'})).status,400);f.sql.close();

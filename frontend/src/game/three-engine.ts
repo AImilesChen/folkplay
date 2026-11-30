@@ -32,9 +32,9 @@ export class ThreeRapierEngine implements GameEngine {
  readonly available=true;
  private shadowCache=new ShadowCache();private shadowUpdates=0;
  private simulationCache=new SimulationCache();private acceptingThrow=false;private acceptAt=0;private warmup:number|undefined;
- private catchListener:(event:CatchConfirmation)=>void=()=>{};private lastInstant=false;
+ private catchListener:(event:CatchConfirmation)=>void=()=>{};
  onCatch(listener:(event:CatchConfirmation)=>void){this.catchListener=listener;return ()=>{this.catchListener=()=>{};};}
- captureInput(input:ThrowInput):ThrowInput{return this.version==='rapier-0.21-v11'?{...input,boothSeed:this.round?.boothSeed,experience:2,catchRule:3,...(this.actor instanceof SpriteVendorActor?{vendorMotion:this.round?.challenge||this.settings.reduceMotion?{from:0,to:0}:this.actor.motionInput}:{})}:input;}
+ captureInput(input:ThrowInput):ThrowInput{return this.version==='rapier-0.21-v11'?{...input,boothSeed:this.round?.boothSeed,experience:2,catchRule:4,...(this.actor instanceof SpriteVendorActor?{vendorMotion:this.round?.challenge||this.settings.reduceMotion?{from:0,to:0}:this.actor.motionInput}:{})}:input;}
  captureFrame():HTMLCanvasElement{
   if(!this.renderer||!this.version||this.loading||this.lost||this.disposed)throw new Error('Wait for the game to finish loading, then retry.');
   // Copy immediately after drawing; no persistent WebGL drawing buffer is needed.
@@ -81,7 +81,7 @@ export class ThreeRapierEngine implements GameEngine {
   this.warmup=requestIdleCallback(()=>{
    this.warmup=undefined;
    if(this.disposed||this.active||this.acceptingThrow||seed!==this.displayedBooth||this.round&&this.round.mode!=='classic')return;
-   try{const sim=this.simulationCache.create(this.targets.map(t=>({...t})),this.meshes,{x:0,power:0,experience:2,catchRule:3,vendorMotion:{from:0,to:0}});sim.dispose();}catch{this.simulationCache.clear();}
+   try{const sim=this.simulationCache.create(this.targets.map(t=>({...t})),this.meshes,{x:0,power:0,experience:2,catchRule:4,vendorMotion:{from:0,to:0}});sim.dispose();}catch{this.simulationCache.clear();}
   });
  }
  configureRound(round:Round|null):void{
@@ -186,7 +186,7 @@ export class ThreeRapierEngine implements GameEngine {
  throw(input:ThrowInput,signal:AbortSignal,resume?:PendingThrow,checkpoint?:(step:number)=>Promise<void>):Promise<ThrowResult>{
   if(this.active||!this.version||signal.aborted)return Promise.reject(new Error('Throw unavailable'));
   if(resume&&resume.physicsVersion!==this.version)return Promise.reject(new Error('Saved physics version does not match the visible stall'));
-this.lastInstant=false;this.dismissFeedback();this.held!.visible=false;this.ring!.visible=true;this.guide.visible=false;
+this.dismissFeedback();this.held!.visible=false;this.ring!.visible=true;this.guide.visible=false;
   this.extraRings.forEach(r=>{r.visible=false;});
   (this.ring!.material as T.MeshStandardMaterial).color.setHex(ringColor(Math.max(0,(this.round?.throws??1)-(this.round?.mode==='shower'?10:1))));
   const targets=this.targets.map(t=>({...t})).filter(t=>!isClearing(this.round?.mode??'')||!(t.kind==='vendor'?(this.round?.vendorHits??0)>=5:this.round?.cleared?.includes(t.id)));
@@ -205,15 +205,15 @@ this.lastInstant=false;this.dismissFeedback();this.held!.visible=false;this.ring
    this.active=flight;this.previous=0;this.accumulator=0;signal.addEventListener('abort',abort,{once:true});
   });
  }
- feedback(result:ThrowResult,award:Award):void{this.ring!.visible=false;this.extraRings.forEach(r=>{r.visible=false;});this.syncRingTrail();this.syncCrown();if(this.lastInstant||this.settings.reduceMotion)return;this.actor?.react(award.total>0);const t=this.targets.find(t=>t.id===(result.instance??result.target??result.product));if(t){this.effect={at:performance.now(),position:new T.Vector3(t.x,t.top+t.height*.5,t.z),id:t.kind==='vendor'?null:t.id};if(this.particles)this.particles.visible=award.total>0;}}
+ feedback(result:ThrowResult,award:Award):void{this.ring!.visible=false;this.extraRings.forEach(r=>{r.visible=false;});this.syncRingTrail();this.syncCrown();if(this.settings.reduceMotion)return;this.actor?.react(award.total>0);const t=this.targets.find(t=>t.id===(result.instance??result.target??result.product));if(t){this.effect={at:performance.now(),position:new T.Vector3(t.x,t.top+t.height*.5,t.z),id:t.kind==='vendor'?null:t.id};if(this.particles)this.particles.visible=award.total>0;}}
  dismissFeedback():void{this.effect=null;if(this.particles)this.particles.visible=false;for(const g of this.productGroups.values()){g.position.y=g.userData.baseY;g.rotation.z=0;}}
  private confirmCatch(flight:Active,index:number,result:ThrowResult&{catches?:import('./types.js').CatchResult[]}):void{
   if(this.acceptingThrow)return;
   const catches=result.catches??(result.product||result.target?[{product:result.product,instance:result.instance,points:result.points,target:result.target}]:[]);
-  if(!catches.length)return;flight.notified=true;this.lastInstant=true;
-  this.actor?.react(true);const t=this.targets.find(t=>t.id===(catches[0]!.instance??catches[0]!.product??'vendor-head'));
-  if(t&&!this.settings.reduceMotion){this.effect={at:performance.now(),position:new T.Vector3(t.x+(t.kind==='vendor'&&this.actor instanceof SpriteVendorActor?this.actor.offsetX:0),t.top+t.height*.6,t.z+(t.kind==='vendor'&&this.actor instanceof SpriteVendorActor?this.actor.offsetZ:0)),id:t.kind==='vendor'?null:t.id};if(this.particles)this.particles.visible=true;}
-  if(this.host)this.host.dataset.lastCatchAt=String(performance.now());this.catchListener({shot:flight.shot,index,catches});
+  if(!catches.length)return;flight.notified=true;
+  // Prediction events are diagnostic only. Visible celebration is triggered by
+  // feedback() after the saved settlement, never by a local catch prediction.
+  this.catchListener({shot:flight.shot,index,catches});
  }
  private syncCrown():void{if(!this.version||!this.vendor)return;const count=Math.min(10,this.round?.vendorHits??0);if(count===this.crownCount)return;while(this.crown.children.length){const m=this.crown.children[0] as T.Mesh;this.crown.remove(m);m.geometry.dispose();(m.material as T.Material).dispose();}this.crownCount=count;const t=this.targets.find(t=>t.kind==='vendor')!;for(let i=0;i<count;i++){const r=this.makeRing([0xf1c45a,0xe879ad,0x41bdae][i%3]!);r.position.set(t.x,t.height*.91+i*.021,t.z);this.crown.add(r);}}
  private tick=(now:number):void=>{

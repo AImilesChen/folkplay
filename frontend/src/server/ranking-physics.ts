@@ -17,7 +17,7 @@ async function assets(binding:ReplayAssets){
  })().catch(error=>{loaded=null;throw error;});
 }
 export async function replayRankingThrow(binding:ReplayAssets,input:PendingThrow):Promise<PhysicalResult>{
- if(input.physicsVersion!=='rapier-0.21-v11'||input.experience!==2||input.catchRule!==3)throw new Error('Unsupported ranked physics');
+ if(input.physicsVersion!=='rapier-0.21-v11'||input.experience!==2||![3,4].includes(input.catchRule??0))throw new Error('Unsupported ranked physics');
  const world=await assets(binding),sim=world.cache.create(boothTargets(world.manifest.targets,input.boothSeed||0),world.meshes,input);
  try{let result:PhysicalResult|null=null;while(!result)result=sim.step();return result;}finally{sim.dispose();}
 }

@@ -2,7 +2,7 @@ import {RING} from './types.js';
 import type {Vec3,Quat,TargetSpec,MeshData} from './types.js';
 import {ringShape} from './play-space.js';
 /** A stable ring must enclose an actual cross-section of the prize in its plane. */
-export function sectionIsCaught(p:Vec3,q:Quat,v:Vec3,w:Vec3,t:TargetSpec,mesh:MeshData,scale=1,rule:2|3=2):boolean{
+export function sectionIsCaught(p:Vec3,q:Quat,v:Vec3,w:Vec3,t:TargetSpec,mesh:MeshData,scale=1,rule:2|3|4=2):boolean{
  const nx=2*(q.x*q.y-q.z*q.w),ny=1-2*(q.x*q.x+q.z*q.z),nz=2*(q.y*q.z+q.x*q.w);
  if((rule===2&&Math.abs(ny)<.70)||Math.hypot(v.x,v.y,v.z)>=.06||Math.hypot(w.x,w.y,w.z)>=.30)return false;
  if(t.kind==='vendor')return false;
