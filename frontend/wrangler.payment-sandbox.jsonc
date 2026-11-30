@@ -21,8 +21,8 @@
     "BILLING_READY": "1",
     "STRIPE_MODE": "test",
     "SANDBOX_ONLY": "1",
-    "RANKING_READY": "0",
-    "ACCOUNT_CENTER_READY": "0"
+    "RANKING_READY": "1",
+    "ACCOUNT_CENTER_READY": "1"
   },
   "limits": {
     "cpu_ms": 3000

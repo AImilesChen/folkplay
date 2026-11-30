@@ -29,7 +29,7 @@ test('private dashboard requires a session, is no-store and never selects anothe
 });
 test('empty account uses actual saved resources and has no invented scores, profile or purchases',async()=>{
  const f=await fixture(),data=await f.dashboard();assert.equal(data.progress.coins,100);assert.equal(data.profile,null);assert.deepEqual(data.ranks,{total:null,daily:null,weekly:null});assert.deepEqual(data.activity,[]);assert.deepEqual(data.challenges,[]);assert(data.updatedAt>0);
- const html=AccountContent(data.progress,{data,billing:{enabled:false,membership:{active:false,until:0},orders:[]},loading:false,authenticated:true,message:'',tab:'classic',allScores:false,billingMessage:'',billingChecking:false,billingBusy:false});assert(html.includes('No orders yet'));assert(html.includes('No')||html.includes('Your next game'));assert(html.includes('Coming soon'));assert(!html.includes('DESIGN PREVIEW'));assert(!html.includes('1,840'));assert(!html.includes('Inventory'));assert(html.includes('100 extra with Plus'));f.sql.close();
+ const html=AccountContent(data.progress,{data,billing:{enabled:false,membership:{active:false,until:0},orders:[]},loading:false,authenticated:true,message:'',tab:'classic',allScores:false,billingMessage:'',billingChecking:false,billingBusy:false});assert(html.includes('No orders yet'));assert(html.includes('No')||html.includes('Your next game'));assert(html.includes('Purchases not open'));assert(!html.includes('DESIGN PREVIEW'));assert(!html.includes('1,840'));assert(!html.includes('Inventory'));assert(html.includes('100 extra with Plus'));f.sql.close();
 });
 test('coin ledger records acknowledged changes exactly once and excludes ring-only actions',async()=>{
  const f=await fixture();await f.command({type:'login'},'check-in');await f.command({type:'login'},'check-in');await f.command({type:'exchange',pack:'rings-20'},'exchange');await f.command({type:'start',mode:'classic'},'start');
@@ -58,6 +58,12 @@ test('legacy score history stays personal; corrupt save is recoverable instead o
 });
 test('profile editor is opt-in and account is an allowed in-place OAuth return destination',()=>{
  const html=AccountProfileForm(null);assert(html.includes('name="listed"'));assert(!html.includes('name="listed" checked'));assert(html.includes('Choose country / region'));assert.equal(loginReturnPath('/account/#membership'),'/account/#membership');
+});
+test('paid test account displays active benefits and enables every avatar frame',async()=>{
+ const f=await fixture(),until=Date.now()+30*86400000;f.sql.prepare("INSERT INTO billing_subscriptions VALUES('paid-test','one',?,0,0,?)").run(until,Date.now());
+ await f.command({type:'avatar-frame',frame:'jade'},'choose-paid-frame');const data=await f.dashboard();assert.equal(data.progress.avatarFrame,'jade');
+ const html=AccountContent(data.progress,{data,billing:{mode:'test',enabled:true,user:true,membership:{active:true,until,cancelAtPeriodEnd:false},orders:[{id:'paid-test-order',product:'vip-monthly',status:'paid',created:Date.now(),cents:499,currency:'usd'}]},loading:false,authenticated:true,message:'',tab:'classic',allScores:false,billingMessage:'',billingChecking:false,billingBusy:false});
+ assert.match(html,/Test account/);assert.match(html,/Active/);assert.match(html,/Claim daily coins/);assert.match(html,/Billing &amp; renewal|Billing & renewal/);assert.match(html,/data-action="avatar-frame:jade" aria-pressed="true"/);assert.doesNotMatch(html,/data-action="avatar-frame:[^"]+"[^>]* disabled/);assert.match(html,/paid-test-order|paid/);f.sql.close();
 });
 
 

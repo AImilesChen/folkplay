@@ -57,6 +57,10 @@ test('pricing lists implemented member benefits and excludes removed skin and ad
  assert(!html.includes('Planned'));assert(!html.includes('Skins, avatar'));assert(!html.includes('Ad removal when'));
 
 });
+test('active membership enters account benefits while billing is a separately named action',()=>{
+ const html=PricingContent(newProgress(),{mode:'test',enabled:true,user:true,membership:{active:true,until:Date.now()+86400000,cancelAtPeriodEnd:false},orders:[]},'',false,false);
+ assert.match(html,/href="\/account\/#membership">My membership &amp; benefits/);assert.match(html,/Billing &amp; cancellation/);assert.doesNotMatch(html,/data-action="billing-portal"[^>]*>Manage membership/);
+});
 test('closed production sales expose working isolated sandbox links only when configured',()=>{
  const p=newProgress(),base={mode:'disabled',enabled:false,user:false,membership:{active:false,until:0,cancelAtPeriodEnd:false},orders:[]};
  const ready=PricingContent(p,{...base,testCheckoutUrl:'https://folkplay-payment-sandbox.example.workers.dev/pricing/'},'',false,false);

@@ -140,7 +140,7 @@ export async function handleBilling(req:Request,env:BillingEnv,deps:{fetch?:type
   if(path==='/api/billing/portal'){
    const customer=await db!.prepare('SELECT stripe_customer FROM billing_customers WHERE user_id=?').bind(user.id).first<{stripe_customer:string}>();if(!customer)return response({error:'No billing account yet.'},404);
    const latest=await db!.prepare("SELECT id FROM billing_orders WHERE user_id=? AND product='vip-monthly' AND status='paid' ORDER BY created DESC LIMIT 1").bind(user.id).first<{id:string}>();
-   const data=new URLSearchParams({customer:customer.stripe_customer,return_url:url.origin+'/pricing/'+(latest?'?order='+latest.id:'')});if(env.STRIPE_PORTAL_CONFIG?.trim())data.set('configuration',env.STRIPE_PORTAL_CONFIG.trim());
+   const data=new URLSearchParams({customer:customer.stripe_customer,return_url:url.origin+'/account/'+(latest?'?order='+latest.id:'')+'#membership'});if(env.STRIPE_PORTAL_CONFIG?.trim())data.set('configuration',env.STRIPE_PORTAL_CONFIG.trim());
    const portal=await stripe('billing_portal/sessions',data);if(new URL(portal.url).origin!=='https://billing.stripe.com')throw new Error('Invalid portal');return response({url:portal.url});
   }
   if(path==='/api/billing/check-order'){

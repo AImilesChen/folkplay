@@ -23,13 +23,13 @@ export async function handlePaymentSandbox(req:Request,env:SandboxEnv,serve:(req
   return new Response(null,{status:302,headers:{...privateHeaders,Location:url.pathname+url.search,'Set-Cookie':'__Host-folkplay_session='+token+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=604800'}});
  }
  if(url.pathname.startsWith('/api/auth/google/')||url.pathname==='/api/auth/logout')return Response.json({error:'This sandbox uses a separate test identity. Return to folkplay.org for your Google account.'},{status:403,headers:privateHeaders});
- if(url.pathname==='/'||!url.pathname.startsWith('/api/')&&!url.pathname.startsWith('/assets/')&&!url.pathname.startsWith('/styles/')&&!url.pathname.startsWith('/js/')&&url.pathname!=='/pricing/'&&url.pathname!=='/favicon.ico')return Response.redirect('https://folkplay.org'+url.pathname,302);
+ if(!url.pathname.startsWith('/api/')&&!url.pathname.startsWith('/assets/')&&!url.pathname.startsWith('/styles/')&&!url.pathname.startsWith('/js/')&&!['/','/pricing/','/account/','/collection/','/leaderboard/','/daily-challenge/','/how-to-play/','/games/ring-toss/','/favicon.ico'].includes(url.pathname))return Response.redirect('https://folkplay.org'+url.pathname,302);
  const response=await serve(req,env),headers=new Headers(response.headers);
  headers.set('X-Robots-Tag','noindex, nofollow');headers.set('Cache-Control','private, no-store');
- if(url.pathname==='/pricing/'&&response.ok){
+ if(response.ok&&response.headers.get('Content-Type')?.includes('text/html')){
   let html=await response.text();
   html=html.replace(/<meta name="robots"[^>]*>/,'<meta name="robots" content="noindex,nofollow">');
-  html=html.replace('<title>','<title>Test checkout | ');
+  html=html.replace('<title>','<title>FolkPlay sandbox | ');
   return new Response(html,{status:response.status,headers});
  }
  return new Response(response.body,{status:response.status,headers});

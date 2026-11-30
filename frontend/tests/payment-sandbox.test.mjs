@@ -20,10 +20,15 @@ test('sandbox creates a separate private session, keeps existing sessions and no
  assert.equal(first.status,302);assert.equal(first.headers.get('Location'),'/pricing/?product=coins-300');
  const cookie=first.headers.get('Set-Cookie');assert.match(cookie,/__Host-folkplay_session=[a-f0-9]{64}; Path=\/; HttpOnly; Secure; SameSite=Lax/);
  const req=new Request(start.url,{headers:{Cookie:cookie.split(';')[0]}}),user=await sessionUser(req,env);assert.match(user.id,/^sandbox-/);assert.equal(JSON.parse(user.progress).coins,100);assert.notEqual(JSON.parse(user.progress).age,'accepted');
- const page=await handlePaymentSandbox(req,env,serve);assert.equal(page.status,200);assert.equal(page.headers.get('X-Robots-Tag'),'noindex, nofollow');assert.equal(page.headers.get('Set-Cookie'),null);const html=await page.text();assert.match(html,/<title>Test checkout \| Pricing/);assert.doesNotMatch(html,/<aside/);assert.match(html,/content="noindex,nofollow"/);assert.equal(sql.prepare('SELECT COUNT(*) n FROM account_users').get().n,1);sql.close();
+ const page=await handlePaymentSandbox(req,env,serve);assert.equal(page.status,200);assert.equal(page.headers.get('X-Robots-Tag'),'noindex, nofollow');assert.equal(page.headers.get('Set-Cookie'),null);const html=await page.text();assert.match(html,/<title>FolkPlay sandbox \| Pricing/);assert.doesNotMatch(html,/<aside/);assert.match(html,/content="noindex,nofollow"/);assert.equal(sql.prepare('SELECT COUNT(*) n FROM account_users').get().n,1);sql.close();
 });
 test('sandbox rate limits new anonymous sessions and refuses Google login',async()=>{
  const {sql,env}=fixture();for(let i=0;i<10;i++)assert.equal((await handlePaymentSandbox(new Request(origin+'/pricing/'),env,serve)).status,302);
  assert.equal((await handlePaymentSandbox(new Request(origin+'/pricing/'),env,serve)).status,429);assert.equal((await handlePaymentSandbox(new Request(origin+'/api/auth/google/start'),env,serve)).status,403);
  const robots=await handlePaymentSandbox(new Request(origin+'/robots.txt'),env,serve);assert.match(await robots.text(),/Disallow: \//);sql.close();
+});
+test('sandbox account, game and frames stay on the sandbox instead of redirecting to the live site',async()=>{
+ const {sql,env}=fixture();for(const path of ['/account/','/','/leaderboard/','/collection/']){
+  const response=await handlePaymentSandbox(new Request(origin+path),env,serve);assert.equal(response.status,200,path);assert.equal(response.headers.get('Location'),null);assert.match(await response.text(),/FolkPlay sandbox/);
+ }sql.close();
 });
