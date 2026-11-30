@@ -15,6 +15,7 @@ import type {AccountUser} from './account.js';
 import {availableRings} from './ring-balance.js';
 import {dragAim} from './game/launch.js';
 import {patchGameProgress} from './game/progress-view.js';
+import {ThrowAcceptance} from './game/throw-acceptance.js';
 import {createGameShareImage,imageShareData,canShareImage,publishShareCard,platformShareUrl} from './share-image.js';
 import {gameLayout,blocksGameInput,mobileTouchDevice} from './game/device-layout.js';
 import type {GameLayout} from './game/device-layout.js';
@@ -23,7 +24,7 @@ import {productById} from './catalog.js';
 import {RULES} from './rules.js';
 import {CLASSIC_COMPLETION,dailyCoinMax,dailyTasks,taskReadyCount} from './daily-tasks.js';
 import {dailyAt,DomainError,isExpired,newProgress,applyCommand} from './model.js';
-import type {Command,Mode,Settings} from './model.js';
+import type {Command,Mode,Settings,Round} from './model.js';
 import {ProgressStore,STORAGE_KEY,BACKUP_KEY} from './store.js';
 import {ManualFixtureEngine,LiveGameEngine} from './engine.js';
 import type {GameEngine} from './engine.js';
@@ -620,23 +621,34 @@ async function throwRing(x:number,power:number):Promise<void> {
  if(r.pendingThrow){openModal('resume');return;}
  preparingEngine=true;try{await engine.prepare(r.mode,r.id);}catch{viewInterrupted=true;openModal('graphics');return;}finally{preparingEngine=false;}
  if(inputBlocked()||dialog.open||document.hidden)return;
- const shot=id();engine.setThrowPending?.(true);
- let accepted=false;
- try{accepted=await transact({type:'throw',shot,input:engine.captureInput?.({x,power,...(r.mode==='magic'?{ringScale}:{})})??{x,power,...(r.mode==='magic'?{ringScale}:{})}});}finally{engine.setThrowPending?.(false);}
- if(!accepted)return;
+ const shot=id(),command:Command={type:'throw',shot,input:engine.captureInput?.({x,power,...(r.mode==='magic'?{ringScale}:{})})??{x,power,...(r.mode==='magic'?{ringScale}:{})}};
+ // Apply the same normalization (including shower seed) to a disposable copy.
+ // Wallet, score and saved progress change only through the original command.
+ let preview:Round;try{preview=applyCommand(state(),command,'preview-'+shot,Date.now()).round!;}catch(error){toast(error instanceof Error?error.message:'Throw unavailable');return;}
+ const acceptance=new ThrowAcceptance();engine.setThrowPending?.(true);engine.configureRound?.(preview);
+ const surface=site.querySelector<HTMLElement>('#game-viewport');if(surface){surface.dataset.shotState='in-flight';surface.setAttribute('aria-busy','true');}
+ site.querySelectorAll<HTMLInputElement>('#throw-power,#ring-size').forEach(input=>{input.disabled=true;});
  if(!inLab){vendorFeedback.beginShot(shot);vendorFeedback.warm();vendorFeedback.playForShot(shot,'throw');}
- const pending=state().round?.pendingThrow;if(pending)await runOriginalThrow(pending);
+ const flight=runOriginalThrow(preview.pendingThrow!,{round:preview,acceptance});
+ let accepted=false;
+ try{accepted=await transact(command);}finally{
+  acceptance.confirm(accepted);engine.setThrowPending?.(false);
+  if(!accepted){flightAbort?.abort();engine.configureRound?.(state().round);}
+ }
+ await flight;
 }
-async function runOriginalThrow(pending:PendingThrow):Promise<void> {
+async function runOriginalThrow(pending:PendingThrow,preview?:{round:Round;acceptance:ThrowAcceptance}):Promise<void> {
  if(physicsFlight)return physicsFlight;
  flightAbort=new AbortController();if(!inLab)vendorFeedback.beginShot(pending.shot);
  physicsFlight=(async()=>{
   try{
-   const r=state().round;if(!r||r.status!=='active'||r.pendingShot!==pending.shot)return;
-   await engine.prepare(r.mode,r.id);
-   const checkpoint=async(step:number)=>{try{await store.commit({type:'checkpoint',shot:pending.shot,step},pending.shot+':checkpoint:'+step);}catch(error){engine.setPaused?.(true);success=error instanceof Error?error.message:'The original throw could not be saved.';openModal(store.pending?'unknown':'save-error');throw error;}};
+   const r=preview?.round??state().round;if(!r||r.status!=='active'||r.pendingShot!==pending.shot)return;
+   if(!preview)await engine.prepare(r.mode,r.id);
+   const checkpoint=async(step:number)=>{await preview?.acceptance.require();try{await store.commit({type:'checkpoint',shot:pending.shot,step},pending.shot+':checkpoint:'+step);}catch(error){engine.setPaused?.(true);success=error instanceof Error?error.message:'The original throw could not be saved.';openModal(store.pending?'unknown':'save-error');throw error;}};
    const predicted=await engine.throw(pending,flightAbort!.signal,pending,inLab?undefined:checkpoint);
-   const result=pending.authoritative?{...pending.authoritative,landings:[{position:pending.authoritative.position,rotation:pending.authoritative.rotation}]}:predicted;
+   await preview?.acceptance.require();
+   const authoritative=state().round?.pendingThrow?.authoritative??pending.authoritative;
+   const result=authoritative?{...authoritative,landings:[{position:authoritative.position,rotation:authoritative.rotation}]}:predicted;
    if(state().round?.id!==r.id||state().round?.pendingShot!==pending.shot||state().round?.status!=='active')return;
    const fresh=!!result.product&&!state().collection[result.product];
    if(await transact({type:'settle',shot:pending.shot,...result})){

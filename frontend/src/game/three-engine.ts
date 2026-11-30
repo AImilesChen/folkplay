@@ -103,7 +103,7 @@ export class ThreeRapierEngine implements GameEngine {
   this.crown.visible=!clearing||(this.round!.vendorHits??0)<5;
   if(this.host){this.host.dataset.gameMode=this.round?.mode??'none';this.host.dataset.clearedCount=String(this.round?.cleared?.length??0);}
  }
- setPaused(paused:boolean):void{this.paused=paused;this.previous=0;this.accumulator=0;}
+ setPaused(paused:boolean):void{if(this.paused===paused)return;this.paused=paused;this.previous=0;this.accumulator=0;}
  private ensureWorld():Promise<void>{if(this.loading)return this.loading.then(()=>this.version===this.desired?undefined:this.ensureWorld());if(this.version===this.desired)return Promise.resolve();this.loading=this.loadWorld(this.desired).finally(()=>{this.loading=null;});return this.loading;}
  private async loadWorld(version:PhysicsVersion):Promise<void>{
   const loading=document.getElementById('game-loading'),error=document.getElementById('game-load-error');if(loading)loading.hidden=false;if(error)error.hidden=true;
@@ -208,6 +208,7 @@ this.lastInstant=false;this.dismissFeedback();this.held!.visible=false;this.ring
  feedback(result:ThrowResult,award:Award):void{this.ring!.visible=false;this.extraRings.forEach(r=>{r.visible=false;});this.syncRingTrail();this.syncCrown();if(this.lastInstant||this.settings.reduceMotion)return;this.actor?.react(award.total>0);const t=this.targets.find(t=>t.id===(result.instance??result.target??result.product));if(t){this.effect={at:performance.now(),position:new T.Vector3(t.x,t.top+t.height*.5,t.z),id:t.kind==='vendor'?null:t.id};if(this.particles)this.particles.visible=award.total>0;}}
  dismissFeedback():void{this.effect=null;if(this.particles)this.particles.visible=false;for(const g of this.productGroups.values()){g.position.y=g.userData.baseY;g.rotation.z=0;}}
  private confirmCatch(flight:Active,index:number,result:ThrowResult&{catches?:import('./types.js').CatchResult[]}):void{
+  if(this.acceptingThrow)return;
   const catches=result.catches??(result.product||result.target?[{product:result.product,instance:result.instance,points:result.points,target:result.target}]:[]);
   if(!catches.length)return;flight.notified=true;this.lastInstant=true;
   this.actor?.react(true);const t=this.targets.find(t=>t.id===(catches[0]!.instance??catches[0]!.product??'vendor-head'));
